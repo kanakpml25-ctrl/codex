@@ -441,9 +441,11 @@ function formatCustomMarkdown(md) {
     .replace(/^### (.*$)/gim, "<h3>$1</h3>")
     .replace(/^## (.*$)/gim, "<h2>$1</h2>")
     .replace(/^# (.*$)/gim, "<h1>$1</h1>")
+    .replace(/^&gt;\s+(.*$)/gim, "<blockquote>$1</blockquote>")
     .replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>")
     .replace(/\*(.*?)\*/g, "<em>$1</em>")
     .replace(/^\s*-\s+(.*$)/gim, "<li>$1</li>")
+    .replace(/^\s*\d+\.\s+(.*$)/gim, "<li>$1</li>")
     .replace(/\n\s*\n/g, "</p><p>");
 
   return `<p>${html}</p>`;
@@ -512,26 +514,26 @@ window.handleStoryAudioById = function (storyId) {
 };
 
 function updateAudioButtonUI(playing) {
-  const btn = document.getElementById("listen-story-btn");
-  if (btn) {
+  const btns = [
+    document.getElementById("listen-story-btn"),
+    document.getElementById("listen-audio-btn")
+  ].filter(Boolean);
+
+  btns.forEach((btn) => {
     if (playing) {
       btn.innerHTML = `
-        <span class="audio-wave-anim"><span></span><span></span><span></span></span>
-        <span>Stop Audio</span>
+        <span class="audio-play-icon">&#9632;</span>
+        <span class="audio-text">Stop Audio</span>
       `;
       btn.classList.add("playing");
     } else {
       btn.innerHTML = `
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
-          <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
-          <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
-        </svg>
-        <span>Listen to Story</span>
+        <span class="audio-play-icon">&#9654;</span>
+        <span class="audio-text">Listen to Story</span>
       `;
       btn.classList.remove("playing");
     }
-  }
+  });
 }
 
 // ============================================================================
@@ -650,6 +652,16 @@ function showToast(message, type = "info", duration = 3000) {
       setTimeout(() => toast.remove(), 250);
     }
   }, duration);
+}
+
+function escapeHtml(str) {
+  if (str === null || str === undefined) return "";
+  return String(str)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
 }
 
 function formatDate(iso) {

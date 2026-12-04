@@ -109,8 +109,8 @@ const sendOtp = async (req, res) => {
 
     const cleanEmail = email.trim().toLowerCase();
 
-    // 4. Check if user already exists
-    const existing = db.findUserByEmail(cleanEmail);
+    // 4. Check if user already exists in database
+    const existing = await db.findUserByEmail(cleanEmail);
     if (existing) {
       return res.status(409).json({
         success: false,
@@ -202,23 +202,21 @@ const verifyOtp = async (req, res) => {
       });
     }
 
-    // 3. Double-check duplicate email
-    if (db.findUserByEmail(cleanEmail)) {
+    // 3. Double-check duplicate email in database
+    if (await db.findUserByEmail(cleanEmail)) {
       return res.status(409).json({
         success: false,
         message: 'An account with this email already exists.'
       });
     }
 
-    // 4. Hash password
+    // 4. Hash password securely with bcrypt (10 salt rounds)
     const salt = await bcrypt.genSalt(10);
     const passwordHash = await bcrypt.hash(password, salt);
 
     const cleanName = (name && name.trim()) || record.name || 'Author';
-    
+
     // 5. Determine Profile DP (Avatar)
-    // If user provided custom avatar (uploaded base64 or custom image), use it.
-    // Otherwise generate clean initials avatar.
     const userAvatar = (avatar && avatar.trim()) ? avatar.trim() : generateInitialsAvatar(cleanName);
 
     const newUser = {
@@ -234,19 +232,18 @@ const verifyOtp = async (req, res) => {
       createdAt: new Date().toISOString()
     };
 
-    db.createUser(newUser);
+    const savedUser = await db.createUser(newUser);
 
     // Delete used OTP
     otpStore.delete(cleanEmail);
 
     // Generate JWT token
-    const token = generateToken(newUser);
-    const { passwordHash: _, ...safeUser } = newUser;
+    const token = generateToken(savedUser);
 
     return res.status(201).json({
       success: true,
       message: 'Account successfully verified and created! Welcome to DevScribe.',
-      user: safeUser,
+      user: savedUser,
       token: token
     });
   } catch (err) {
@@ -290,7 +287,7 @@ const register = async (req, res) => {
     }
 
     const cleanEmail = email.trim().toLowerCase();
-    const existingUser = db.findUserByEmail(cleanEmail);
+    const existingUser = await db.findUserByEmail(cleanEmail);
     if (existingUser) {
       return res.status(409).json({
         success: false,
@@ -317,15 +314,14 @@ const register = async (req, res) => {
       createdAt: new Date().toISOString()
     };
 
-    db.createUser(newUser);
+    const savedUser = await db.createUser(newUser);
 
-    const token = generateToken(newUser);
-    const { passwordHash: _, ...safeUser } = newUser;
+    const token = generateToken(savedUser);
 
     return res.status(201).json({
       success: true,
       message: 'User registered successfully!',
-      user: safeUser,
+      user: savedUser,
       token: token
     });
   } catch (err) {
@@ -361,7 +357,8 @@ const login = async (req, res) => {
     }
 
     const cleanEmail = email.trim().toLowerCase();
-    const user = db.findUserByEmail(cleanEmail);
+    // Explicitly request passwordHash for secure bcrypt comparison
+    const user = await db.findUserByEmail(cleanEmail, true);
     if (!user) {
       return res.status(401).json({
         success: false,

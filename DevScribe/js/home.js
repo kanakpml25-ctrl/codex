@@ -8,6 +8,20 @@ let searchFilter = "";
 let currentOpenStoryId = null;
 
 document.addEventListener("DOMContentLoaded", async () => {
+  const urlParams = new URLSearchParams(window.location.search);
+  const directStory = urlParams.get("story");
+  if (directStory) {
+    window.location.replace(`blog.html?id=${encodeURIComponent(directStory)}`);
+    return;
+  }
+
+  const initialSearch = urlParams.get("search");
+  if (initialSearch) {
+    searchFilter = initialSearch;
+    const searchBox = document.getElementById("search-input");
+    if (searchBox) searchBox.value = initialSearch;
+  }
+
   setupFilterChips();
   setupLiveSearch();
   setupModalBackdrop();
@@ -15,14 +29,37 @@ document.addEventListener("DOMContentLoaded", async () => {
 });
 
 async function loadAndRenderFeed() {
+  const grid = document.getElementById("stories-grid");
+  const statusEl = document.getElementById("feed-db-status");
+
+  if (grid) {
+    grid.innerHTML = `
+      <div style="grid-column: 1 / -1; text-align: center; padding: 3rem 1rem; color: var(--text-muted);">
+        Retrieving published articles from database...
+      </div>
+    `;
+  }
+
+  let loadedFromApi = false;
   try {
-    // Attempt fetch from Express REST API
+    // Retrieve all blogs from Express + MongoDB REST API
     const apiPosts = await Api.getPosts();
-    if (Array.isArray(apiPosts) && apiPosts.length > 0) {
+    if (Array.isArray(apiPosts)) {
       Storage.saveStories(apiPosts);
+      loadedFromApi = true;
     }
   } catch (err) {
     console.warn("Using offline cached stories:", err.message);
+  }
+
+  if (statusEl) {
+    const publishedCount = Storage.getStories().filter((s) => s.status === "published").length;
+    if (loadedFromApi) {
+      const dbLabel = API_CONFIG.databaseProvider === "mongodb" ? "MongoDB" : "Express DB";
+      statusEl.innerHTML = `Curated by Kanak &bull; <span style="color: var(--accent-primary);">${publishedCount} Stories from ${dbLabel}</span>`;
+    } else {
+      statusEl.textContent = `Curated by Kanak • ${publishedCount} Stories (Offline Cache)`;
+    }
   }
 
   renderHomeFeed();
@@ -177,7 +214,7 @@ function renderHeroSpotlight(topStory) {
                     <div style="font-size: 0.7rem; color: var(--text-muted);">${topStory.readTime || '4 min read'}</div>
                   </div>
                 </div>
-                <button class="btn btn-primary btn-sm" onclick="openStoryReader('${topStory.id}')">Read &rarr;</button>
+                <a href="blog.html?id=${encodeURIComponent(topStory.id)}" class="btn btn-primary btn-sm">Read &rarr;</a>
               </div>
             </div>
           </div>
@@ -205,46 +242,47 @@ function renderCardsGrid(stories) {
   grid.innerHTML = stories
     .map((story) => {
       const rx = story.reactions || { fire: 12, insight: 8, shipped: 5, relatable: 3 };
+      const detailUrl = `blog.html?id=${encodeURIComponent(story.id)}`;
 
       return `
-        <article class="story-card" id="card-${story.id}">
-          <div class="card-cover-container" onclick="openStoryReader('${story.id}')">
-            <img src="${story.coverImage || 'https://images.unsplash.com/photo-1555066931-4365d14bab8c?auto=format&fit=crop&w=1100&q=80'}" alt="${story.title}" class="card-cover-img" loading="lazy" />
-            <span class="card-category-tag">${story.category || 'Engineering'}</span>
-          </div>
+        <article class="story-card" id="card-${escapeHtml(story.id)}">
+          <a href="${detailUrl}" class="card-cover-container">
+            <img src="${escapeHtml(story.coverImage || 'https://images.unsplash.com/photo-1555066931-4365d14bab8c?auto=format&fit=crop&w=1100&q=80')}" alt="${escapeHtml(story.title)}" class="card-cover-img" loading="lazy" />
+            <span class="card-category-tag">${escapeHtml(story.category || 'Engineering')}</span>
+          </a>
           <div class="card-body">
             <div class="card-meta-line">
               <span>${formatDate(story.createdAt)}</span>
               <span>&bull;</span>
-              <span>${story.readTime || '4 min read'}</span>
+              <span>${escapeHtml(story.readTime || '4 min read')}</span>
             </div>
-            <h3 class="card-title" onclick="openStoryReader('${story.id}')">${story.title}</h3>
-            <p class="card-excerpt">${story.excerpt}</p>
+            <h3 class="card-title"><a href="${detailUrl}" style="color: inherit;">${escapeHtml(story.title)}</a></h3>
+            <p class="card-excerpt">${escapeHtml(story.excerpt)}</p>
 
             <!-- Reaction Matrix -->
             <div class="card-reactions-bar">
-              <button class="reaction-btn" onclick="handleReaction('${story.id}', 'fire', event)" title="Mind-blown / Fire">
-                <span>🔥</span> <span id="rx-${story.id}-fire">${rx.fire || 0}</span>
+              <button class="reaction-btn" onclick="handleReaction('${escapeHtml(story.id)}', 'fire', event)" title="Mind-blown / Fire">
+                <span>🔥</span> <span id="rx-${escapeHtml(story.id)}-fire">${rx.fire || 0}</span>
               </button>
-              <button class="reaction-btn" onclick="handleReaction('${story.id}', 'insight', event)" title="Insightful">
-                <span>💡</span> <span id="rx-${story.id}-insight">${rx.insight || 0}</span>
+              <button class="reaction-btn" onclick="handleReaction('${escapeHtml(story.id)}', 'insight', event)" title="Insightful">
+                <span>💡</span> <span id="rx-${escapeHtml(story.id)}-insight">${rx.insight || 0}</span>
               </button>
-              <button class="reaction-btn" onclick="handleReaction('${story.id}', 'shipped', event)" title="Shipped / Inspiring">
-                <span>🚀</span> <span id="rx-${story.id}-shipped">${rx.shipped || 0}</span>
+              <button class="reaction-btn" onclick="handleReaction('${escapeHtml(story.id)}', 'shipped', event)" title="Shipped / Inspiring">
+                <span>🚀</span> <span id="rx-${escapeHtml(story.id)}-shipped">${rx.shipped || 0}</span>
               </button>
-              <button class="reaction-btn" onclick="handleReaction('${story.id}', 'relatable', event)" title="Relatable">
-                <span>☕</span> <span id="rx-${story.id}-relatable">${rx.relatable || 0}</span>
+              <button class="reaction-btn" onclick="handleReaction('${escapeHtml(story.id)}', 'relatable', event)" title="Relatable">
+                <span>☕</span> <span id="rx-${escapeHtml(story.id)}-relatable">${rx.relatable || 0}</span>
               </button>
             </div>
 
             <div class="card-footer-author">
               <div class="author-chip">
-                <img src="${story.author?.avatar || 'assets/kanak.jpg'}" alt="Kanak" class="author-avatar-small" onerror="this.src='kanak.jpg'; this.onerror=null;" />
-                <span class="author-name-text">${story.author?.name || 'Kanak'}</span>
+                <img src="${escapeHtml(story.author?.avatar || 'assets/kanak.jpg')}" alt="${escapeHtml(story.author?.name || 'Kanak')}" class="author-avatar-small" onerror="this.src='assets/kanak.jpg'; this.onerror=null;" />
+                <span class="author-name-text">${escapeHtml(story.author?.name || 'Kanak')}</span>
               </div>
-              <button class="btn btn-secondary btn-sm" onclick="openStoryReader('${story.id}')">
+              <a href="${detailUrl}" class="btn btn-secondary btn-sm">
                 Read Story &rarr;
-              </button>
+              </a>
             </div>
           </div>
         </article>
@@ -470,7 +508,8 @@ async function handleCommentSubmit(e) {
 }
 
 function copyShareableLink(id) {
-  const url = window.location.href.split("?")[0] + `?story=${id}`;
+  const base = window.location.href.substring(0, window.location.href.lastIndexOf("/") + 1);
+  const url = `${base}blog.html?id=${encodeURIComponent(id)}`;
   navigator.clipboard.writeText(url).then(() => {
     showToast("Story URL copied to clipboard! 📋", "success");
   }).catch(() => {

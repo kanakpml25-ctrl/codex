@@ -1,0 +1,15 @@
+# Node.js dependencies
+node_modules/
+
+# Environment variables (contains local secrets)
+.env
+
+# Logs & temporary debug files
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+*.log
+
+# OS metadata
+.DS_Store
+Thumbs.db

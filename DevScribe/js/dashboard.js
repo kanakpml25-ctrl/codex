@@ -99,7 +99,7 @@ function renderStoriesTable(stories) {
   if (filtered.length === 0) {
     tbody.innerHTML = `
       <tr>
-        <td colspan="6" style="text-align: center; padding: 3rem 1rem; color: var(--text-muted);">
+        <td colspan="5" style="text-align: center; padding: 3rem 1rem; color: var(--text-muted);">
           No stories found in this section. <a href="create-blog.html" style="color: var(--accent-primary); font-weight: 600;">Write one now &rarr;</a>
         </td>
       </tr>
@@ -112,17 +112,18 @@ function renderStoriesTable(stories) {
     const totalRx = (rx.fire || 0) + (rx.insight || 0) + (rx.shipped || 0) + (rx.relatable || 0);
     const commentCount = (story.comments && story.comments.length) || 0;
     const isPub = story.status === "published";
+    const detailUrl = `blog.html?id=${encodeURIComponent(story.id)}`;
 
     return `
       <tr>
         <td>
           <div style="font-weight: 700; color: var(--text-main); font-size: 0.95rem; margin-bottom: 0.2rem;">
-            ${story.title}
+            <a href="${detailUrl}" style="color: inherit;">${escapeHtml(story.title)}</a>
           </div>
           <div style="font-size: 0.78rem; color: var(--text-muted);">
-            Category: <span style="color: var(--text-secondary);">${story.category || 'General'}</span> &bull; 
-            Author: <span style="color: var(--accent-primary); font-weight: 600;">${story.author ? story.author.name : 'Author'}</span> &bull; 
-            ${story.readTime || '3 min'}
+            Category: <span style="color: var(--text-secondary);">${escapeHtml(story.category || 'General')}</span> &bull; 
+            Author: <span style="color: var(--accent-primary); font-weight: 600;">${escapeHtml(story.author ? story.author.name : 'Author')}</span> &bull; 
+            ${formatDate(story.createdAt)} &bull; ${escapeHtml(story.readTime || '3 min')}
           </div>
         </td>
         <td>
@@ -136,15 +137,15 @@ function renderStoriesTable(stories) {
         <td style="color: var(--accent-primary); font-weight: 600; font-size: 0.88rem;">
           🔥 ${totalRx} &bull; 💬 ${commentCount}
         </td>
-        <td style="color: var(--text-muted); font-size: 0.82rem;">
-          ${formatDate(story.createdAt)}
-        </td>
         <td>
           <div class="row-actions">
-            <a href="create-blog.html?id=${story.id}" class="action-btn" title="Edit Story">
+            <a href="${detailUrl}" class="action-btn" title="View Blog Details">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+            </a>
+            <a href="create-blog.html?id=${encodeURIComponent(story.id)}" class="action-btn" title="Edit Story">
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
             </a>
-            <button class="action-btn btn-danger-action" title="Delete Story" onclick="openDeleteDialog('${story.id}')">
+            <button class="action-btn btn-danger-action" title="Delete Story" onclick="openDeleteDialog('${escapeHtml(story.id)}')">
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
             </button>
           </div>
@@ -182,8 +183,13 @@ window.confirmDeleteStory = async function () {
     await Api.deletePost(storyPendingDeleteId);
     showToast("Story deleted from database.", "info");
   } catch (err) {
-    console.warn("API delete failed, removing locally:", err.message);
-    showToast("Story deleted.", "info");
+    if (!err.isOffline) {
+      showToast(err.message || "Permission denied while deleting story.", "error");
+      closeDeleteDialog();
+      return;
+    }
+    console.warn("API offline, removing locally:", err.message);
+    showToast("Story deleted locally (Offline Mode).", "info");
   }
 
   Storage.deleteStory(storyPendingDeleteId);

@@ -113,5 +113,29 @@
     "isVerified": true,
     "role": "Author",
     "createdAt": "2026-11-13T18:11:58.445Z"
+  },
+  {
+    "id": "user-1796386705837",
+    "name": "Priya Sharma",
+    "email": "priya_1796386705765@devscribe.io",
+    "passwordHash": "$2a$10$J9cgDhtLUONgpnGjjGWrSeyA8.0vi3J5MssYLMWEIwa13wppt3vMW",
+    "handle": "@priya_sharma",
+    "bio": "Author on DevScribe.",
+    "avatar": "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=400&q=80",
+    "isVerified": true,
+    "role": "Author",
+    "createdAt": "2026-12-04T12:18:25.837Z"
+  },
+  {
+    "id": "user-1796386818693",
+    "name": "Priya Sharma",
+    "email": "priya_1796386818622@devscribe.io",
+    "passwordHash": "$2a$10$fH295q1rmNH1f9nEa0MD4uwueDvb95D9UNpStYW0VboNHUs/SYPRu",
+    "handle": "@priya_sharma",
+    "bio": "Author on DevScribe.",
+    "avatar": "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=400&q=80",
+    "isVerified": true,
+    "role": "Author",
+    "createdAt": "2026-12-04T12:20:18.693Z"
   }
 ]

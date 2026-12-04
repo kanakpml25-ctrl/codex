@@ -1,11 +1,13 @@
 const fs = require('fs');
 const path = require('path');
+const mongoose = require('mongoose');
+const User = require('../models/User');
+const Post = require('../models/Post');
 
 const DATA_DIR = path.join(__dirname, '..', 'data');
 const USERS_FILE = path.join(DATA_DIR, 'users.json');
 const POSTS_FILE = path.join(DATA_DIR, 'posts.json');
 
-// Ensure data directory exists
 if (!fs.existsSync(DATA_DIR)) {
   fs.mkdirSync(DATA_DIR, { recursive: true });
 }
@@ -13,26 +15,28 @@ if (!fs.existsSync(DATA_DIR)) {
 // Initial seed data
 const SEED_USERS = [
   {
-    id: "user-kanak",
-    name: "Kanak",
-    email: "kanak@devscribe.io",
-    passwordHash: "$2a$10$LyOWLTldvhCQYTMzIgsp.uHgyKtX/oR3p0xekw4KAq87GoJAMnBR2", // password123
-    handle: "@kanak_codes",
-    bio: "Software Engineer documenting scalable distributed systems, zero-dependency JavaScript internals, and modern CSS architecture.",
-    avatar: "assets/kanak.jpg",
-    role: "Lead Author",
-    createdAt: "2026-10-15T10:00:00Z"
+    id: 'user-kanak',
+    name: 'Kanak',
+    email: 'kanak@devscribe.io',
+    passwordHash: '$2a$10$LyOWLTldvhCQYTMzIgsp.uHgyKtX/oR3p0xekw4KAq87GoJAMnBR2', // password123
+    handle: '@kanak_codes',
+    bio: 'Software Engineer documenting scalable distributed systems, zero-dependency JavaScript internals, and modern CSS architecture.',
+    avatar: 'assets/kanak.jpg',
+    isVerified: true,
+    role: 'Lead Author',
+    createdAt: '2026-10-15T10:00:00Z'
   }
 ];
 
 const SEED_POSTS = [
   {
-    id: "story-1",
-    title: "Behind the Architecture: How I Built a Zero-Dependency State Store with Vanilla JS",
-    slug: "zero-dependency-state-store-vanilla-js",
-    category: "Architecture",
-    tags: ["JavaScript", "Architecture", "StateManagement", "CleanCode"],
-    excerpt: "You don't always need 80MB of node_modules just to handle reactive state. Here is how I structured an immutable, observable store using native JavaScript Proxies and CustomEvents.",
+    id: 'story-1',
+    title: 'Behind the Architecture: How I Built a Zero-Dependency State Store with Vanilla JS',
+    slug: 'zero-dependency-state-store-vanilla-js',
+    category: 'Architecture',
+    tags: ['JavaScript', 'Architecture', 'StateManagement', 'CleanCode'],
+    excerpt:
+      "You don't always need 80MB of node_modules just to handle reactive state. Here is how I structured an immutable, observable store using native JavaScript Proxies and CustomEvents.",
     content: `## The Problem with Heavy Client-Side State
 
 In many enterprise applications, developers reach for heavy external state management libraries before clearly understanding their application's actual data flow. For client-side tools and performance-critical dashboards, the browser's native JavaScript APIs provide everything needed to build a blazing-fast, reactive architecture.
@@ -63,31 +67,42 @@ class ReactiveStore {
 1. **Zero Runtime Overhead**: Executes at native browser speed.
 2. **Instant Debugging**: No complex middleware or action creators required.
 3. **Seamless Persistence**: Directly bridges to \`window.localStorage\` with zero serialization lag.`,
-    coverImage: "https://images.unsplash.com/photo-1555066931-4365d14bab8c?auto=format&fit=crop&w=1100&q=80",
+    coverImage: 'https://images.unsplash.com/photo-1555066931-4365d14bab8c?auto=format&fit=crop&w=1100&q=80',
     author: {
-      id: "user-kanak",
-      name: "Kanak",
-      avatar: "assets/kanak.jpg",
-      handle: "@kanak_codes",
-      role: "Lead Engineer & Author"
+      id: 'user-kanak',
+      name: 'Kanak',
+      avatar: 'assets/kanak.jpg',
+      handle: '@kanak_codes',
+      role: 'Lead Engineer & Author'
     },
-    status: "published",
-    readTime: "4 min read",
-    createdAt: "2026-11-10T14:30:00Z",
+    status: 'published',
+    readTime: '4 min read',
+    createdAt: '2026-11-10T14:30:00Z',
     views: 3410,
     reactions: { fire: 89, insight: 54, shipped: 32, relatable: 19 },
     comments: [
-      { id: "c1", author: "Devon Reed", text: "Using EventTarget with Proxy is such an elegant design pattern, Kanak! Implementing this in my next micro-tool.", date: "2026-11-11T16:00:00Z" },
-      { id: "c2", author: "Aisha Patel", text: "So refreshing to see clean, thoughtful vanilla JavaScript without framework fatigue.", date: "2026-11-12T09:20:00Z" }
+      {
+        id: 'c1',
+        author: 'Devon Reed',
+        text: 'Using EventTarget with Proxy is such an elegant design pattern, Kanak! Implementing this in my next micro-tool.',
+        date: '2026-11-11T16:00:00Z'
+      },
+      {
+        id: 'c2',
+        author: 'Aisha Patel',
+        text: 'So refreshing to see clean, thoughtful vanilla JavaScript without framework fatigue.',
+        date: '2026-11-12T09:20:00Z'
+      }
     ]
   },
   {
-    id: "story-2",
-    title: "Why Distributed Event-Driven Architecture Keeps Failing in Production (And How to Fix It)",
-    slug: "event-driven-architecture-failures-and-fixes",
-    category: "System Design",
-    tags: ["SystemDesign", "Microservices", "Kafka", "DevOps"],
-    excerpt: "Event-driven microservices promise loose coupling, but without idempotent consumers and dead-letter queues, they can spiral into cascading failures. Let's dissect real mitigation patterns.",
+    id: 'story-2',
+    title: 'Why Distributed Event-Driven Architecture Keeps Failing in Production (And How to Fix It)',
+    slug: 'event-driven-architecture-failures-and-fixes',
+    category: 'System Design',
+    tags: ['SystemDesign', 'Microservices', 'Kafka', 'DevOps'],
+    excerpt:
+      "Event-driven microservices promise loose coupling, but without idempotent consumers and dead-letter queues, they can spiral into cascading failures. Let's dissect real mitigation patterns.",
     content: `## The Illusion of Complete Decoupling
 
 Event-driven architecture is frequently advertised as the silver bullet for microservices scalability. You fire an event into a message broker like Apache Kafka or RabbitMQ, and your upstream producer never has to worry about downstream health.
@@ -107,30 +122,36 @@ ON CONFLICT (event_id, consumer_id) DO NOTHING;
 ### Key Architecture Checklist:
 - Always define schemas using Avro or Protobuf with strict backward compatibility rules.
 - Pair every message queue with an explicit Dead Letter Queue (DLQ) and exponential backoff retry jitter.`,
-    coverImage: "https://images.unsplash.com/photo-1518770660439-4636190af475?auto=format&fit=crop&w=1100&q=80",
+    coverImage: 'https://images.unsplash.com/photo-1518770660439-4636190af475?auto=format&fit=crop&w=1100&q=80',
     author: {
-      id: "user-kanak",
-      name: "Kanak",
-      avatar: "assets/kanak.jpg",
-      handle: "@kanak_codes",
-      role: "Lead Engineer & Author"
+      id: 'user-kanak',
+      name: 'Kanak',
+      avatar: 'assets/kanak.jpg',
+      handle: '@kanak_codes',
+      role: 'Lead Engineer & Author'
     },
-    status: "published",
-    readTime: "6 min read",
-    createdAt: "2026-11-06T10:15:00Z",
+    status: 'published',
+    readTime: '6 min read',
+    createdAt: '2026-11-06T10:15:00Z',
     views: 5120,
     reactions: { fire: 142, insight: 98, shipped: 41, relatable: 27 },
     comments: [
-      { id: "c3", author: "Marcus Vance", text: "We suffered a retry storm last quarter. The exponential jitter advice here is spot on.", date: "2026-11-08T11:45:00Z" }
+      {
+        id: 'c3',
+        author: 'Marcus Vance',
+        text: 'We suffered a retry storm last quarter. The exponential jitter advice here is spot on.',
+        date: '2026-11-08T11:45:00Z'
+      }
     ]
   },
   {
-    id: "story-3",
-    title: "Modern CSS Architecture: Houdini, Custom Properties, and Subgrid in 2026",
-    slug: "modern-css-architecture-houdini-custom-properties",
-    category: "Modern CSS",
-    tags: ["CSS", "Frontend", "WebStandards", "DesignSystems"],
-    excerpt: "Exploring the bleeding edge of modern styling: typed CSS variables with @property, subgrid card alignment, and fluid typography formulas.",
+    id: 'story-3',
+    title: 'Modern CSS Architecture: Houdini, Custom Properties, and Subgrid in 2026',
+    slug: 'modern-css-architecture-houdini-custom-properties',
+    category: 'Modern CSS',
+    tags: ['CSS', 'Frontend', 'WebStandards', 'DesignSystems'],
+    excerpt:
+      "Exploring the bleeding edge of modern styling: typed CSS variables with @property, subgrid card alignment, and fluid typography formulas.",
     content: `## Beyond Preprocessors
 
 The CSS specification has evolved dramatically. Today, features that previously required Sass, Less, or heavy CSS-in-JS abstractions are natively supported with superior runtime performance.
@@ -156,171 +177,373 @@ Using \`clamp()\` and viewport units, your font scales continuously between mobi
 \`\`\`css
 font-size: clamp(1rem, 0.8rem + 1vw, 1.5rem);
 \`\`\``,
-    coverImage: "https://images.unsplash.com/photo-1507238691740-187a5b1d37b8?auto=format&fit=crop&w=1100&q=80",
+    coverImage: 'https://images.unsplash.com/photo-1507238691740-187a5b1d37b8?auto=format&fit=crop&w=1100&q=80',
     author: {
-      id: "user-kanak",
-      name: "Kanak",
-      avatar: "assets/kanak.jpg",
-      handle: "@kanak_codes",
-      role: "Lead Engineer & Author"
+      id: 'user-kanak',
+      name: 'Kanak',
+      avatar: 'assets/kanak.jpg',
+      handle: '@kanak_codes',
+      role: 'Lead Engineer & Author'
     },
-    status: "published",
-    readTime: "3 min read",
-    createdAt: "2026-11-03T18:00:00Z",
+    status: 'published',
+    readTime: '3 min read',
+    createdAt: '2026-11-03T18:00:00Z',
     views: 2890,
     reactions: { fire: 76, insight: 61, shipped: 18, relatable: 34 },
     comments: []
   },
   {
-    id: "story-4",
-    title: "Navigating Edge Cases in JavaScript Async/Await and the Microtask Queue",
-    slug: "edge-cases-async-await-microtasks",
-    category: "Deep Dives",
-    tags: ["JavaScript", "V8", "Async", "Performance"],
-    excerpt: "A deep dive into why Promise chaining order matters, unhandled rejections in loops, and how V8 prioritizes microtasks against requestAnimationFrame.",
+    id: 'story-4',
+    title: 'Navigating Edge Cases in JavaScript Async/Await and the Microtask Queue',
+    slug: 'edge-cases-async-await-microtasks',
+    category: 'Deep Dives',
+    tags: ['JavaScript', 'V8', 'Async', 'Performance'],
+    excerpt:
+      'A deep dive into why Promise chaining order matters, unhandled rejections in loops, and how V8 prioritizes microtasks against requestAnimationFrame.',
     content: `## The Underbelly of the Event Loop
 
 Most developers understand the distinction between the Call Stack, Macro-task Queue (setTimeout, setInterval), and Micro-task Queue (Promise.resolve, queueMicrotask). However, subtle memory leaks and UI stutter often stem from microtask starvation.
 
 When a loop continuously schedules microtasks within microtasks, the browser's render pipeline cannot execute DOM paints or handle user input events until the microtask queue empties completely.`,
-    coverImage: "https://images.unsplash.com/photo-1461749280684-dccba630e2f6?auto=format&fit=crop&w=1100&q=80",
+    coverImage: 'https://images.unsplash.com/photo-1461749280684-dccba630e2f6?auto=format&fit=crop&w=1100&q=80',
     author: {
-      id: "user-kanak",
-      name: "Kanak",
-      avatar: "assets/kanak.jpg",
-      handle: "@kanak_codes",
-      role: "Lead Engineer & Author"
+      id: 'user-kanak',
+      name: 'Kanak',
+      avatar: 'assets/kanak.jpg',
+      handle: '@kanak_codes',
+      role: 'Lead Engineer & Author'
     },
-    status: "published",
-    readTime: "5 min read",
-    createdAt: "2026-10-28T09:00:00Z",
+    status: 'published',
+    readTime: '5 min read',
+    createdAt: '2026-10-28T09:00:00Z',
     views: 1980,
     reactions: { fire: 62, insight: 45, shipped: 12, relatable: 15 },
     comments: []
   },
   {
-    id: "story-5",
-    title: "Draft: High-Throughput Microservices with Go and Protocol Buffers",
-    slug: "draft-microservices-go-protobuf",
-    category: "Architecture",
-    tags: ["Golang", "Microservices", "Protobuf", "Backend"],
-    excerpt: "Exploring low-overhead binary RPC protocols over HTTP/2 for latency-sensitive internal services.",
+    id: 'story-5',
+    title: 'Draft: High-Throughput Microservices with Go and Protocol Buffers',
+    slug: 'draft-microservices-go-protobuf',
+    category: 'Architecture',
+    tags: ['Golang', 'Microservices', 'Protobuf', 'Backend'],
+    excerpt: 'Exploring low-overhead binary RPC protocols over HTTP/2 for latency-sensitive internal services.',
     content: `## Why gRPC Outperforms REST in Internal Clusters
 
 When internal service-to-service communication exceeds 50,000 requests per second, JSON serialization and deserialization consumes substantial CPU cycles. Protocol Buffers serialize data into compact binary payloads with typed contracts.`,
-    coverImage: "https://images.unsplash.com/photo-1451187580459-43490279c0fa?auto=format&fit=crop&w=1100&q=80",
+    coverImage: 'https://images.unsplash.com/photo-1451187580459-43490279c0fa?auto=format&fit=crop&w=1100&q=80',
     author: {
-      id: "user-kanak",
-      name: "Kanak",
-      avatar: "assets/kanak.jpg",
-      handle: "@kanak_codes",
-      role: "Lead Engineer & Author"
+      id: 'user-kanak',
+      name: 'Kanak',
+      avatar: 'assets/kanak.jpg',
+      handle: '@kanak_codes',
+      role: 'Lead Engineer & Author'
     },
-    status: "draft",
-    readTime: "2 min read",
-    createdAt: "2026-11-11T20:00:00Z",
+    status: 'draft',
+    readTime: '2 min read',
+    createdAt: '2026-11-11T20:00:00Z',
     views: 45,
     reactions: { fire: 0, insight: 0, shipped: 0, relatable: 0 },
     comments: []
   }
 ];
 
-// Initialize files if they don't exist
+// Ensure local fallback JSON files exist
 if (!fs.existsSync(USERS_FILE)) {
   fs.writeFileSync(USERS_FILE, JSON.stringify(SEED_USERS, null, 2), 'utf-8');
 }
-
 if (!fs.existsSync(POSTS_FILE)) {
   fs.writeFileSync(POSTS_FILE, JSON.stringify(SEED_POSTS, null, 2), 'utf-8');
 }
 
-// Database Helper methods
+// Local JSON Helpers (used automatically if MONGODB_URI is not configured or unreachable)
+function readJsonUsers() {
+  try {
+    return JSON.parse(fs.readFileSync(USERS_FILE, 'utf-8')) || [];
+  } catch (err) {
+    console.error('Error reading users file:', err);
+    return [];
+  }
+}
+
+function writeJsonUsers(users) {
+  fs.writeFileSync(USERS_FILE, JSON.stringify(users, null, 2), 'utf-8');
+}
+
+function readJsonPosts() {
+  try {
+    return JSON.parse(fs.readFileSync(POSTS_FILE, 'utf-8')) || [];
+  } catch (err) {
+    console.error('Error reading posts file:', err);
+    return [];
+  }
+}
+
+function writeJsonPosts(posts) {
+  fs.writeFileSync(POSTS_FILE, JSON.stringify(posts, null, 2), 'utf-8');
+}
+
+let useMongo = false;
+let dbConnectionError = null;
+
+/**
+ * Seed MongoDB collections on initial connection if empty
+ */
+async function seedMongoIfEmpty() {
+  const userCount = await User.countDocuments();
+  if (userCount === 0) {
+    await User.insertMany(SEED_USERS);
+    console.log('[MongoDB] Seeded initial author account (kanak@devscribe.io).');
+  }
+
+  const postCount = await Post.countDocuments();
+  if (postCount === 0) {
+    await Post.insertMany(SEED_POSTS);
+    console.log(`[MongoDB] Seeded ${SEED_POSTS.length} initial engineering articles.`);
+  }
+}
+
+/**
+ * Initialize Database Connection (MongoDB Primary via Mongoose, Local JSON Fallback)
+ */
+async function connectDB() {
+  const rawUri = (process.env.MONGODB_URI || process.env.MONGO_URI || '').trim();
+  const isPlaceholder = !rawUri || rawUri.includes('<username>') || rawUri.includes('your_mongodb');
+
+  if (isPlaceholder) {
+    useMongo = false;
+    dbConnectionError = 'MONGODB_URI not configured in .env (using local JSON datastore fallback)';
+    console.log('⚠️  [Database] MONGODB_URI not set in .env — running on Local JSON Persistence Fallback.');
+    console.log('   To connect MongoDB Atlas or local MongoDB, set MONGODB_URI in your .env file.');
+    return { provider: 'json-fallback', connected: true };
+  }
+
+  try {
+    const conn = await mongoose.connect(rawUri, {
+      serverSelectionTimeoutMS: 5000
+    });
+    useMongo = true;
+    dbConnectionError = null;
+    console.log(`✅ [Database] MongoDB Connected: ${conn.connection.host}/${conn.connection.name}`);
+    await seedMongoIfEmpty();
+    return { provider: 'mongodb', connected: true, host: conn.connection.host, name: conn.connection.name };
+  } catch (err) {
+    useMongo = false;
+    dbConnectionError = err.message;
+    console.warn(`⚠️  [Database] MongoDB connection failed (${err.message}). Falling back to Local JSON store.`);
+    return { provider: 'json-fallback', connected: false, error: err.message };
+  }
+}
+
+function isMongoReady() {
+  return useMongo && mongoose.connection.readyState === 1;
+}
+
 const db = {
-  getUsers() {
-    try {
-      const data = fs.readFileSync(USERS_FILE, 'utf-8');
-      return JSON.parse(data) || [];
-    } catch (err) {
-      console.error('Error reading users file:', err);
-      return [];
+  connectDB,
+
+  getStatus() {
+    if (isMongoReady()) {
+      return {
+        provider: 'mongodb',
+        connected: true,
+        database: mongoose.connection.name || 'devscribe',
+        host: mongoose.connection.host
+      };
     }
+    return {
+      provider: 'json-fallback',
+      connected: true,
+      database: 'server/data/*.json',
+      note: dbConnectionError || 'Set MONGODB_URI in .env to switch to MongoDB'
+    };
   },
 
-  saveUsers(users) {
-    try {
-      fs.writeFileSync(USERS_FILE, JSON.stringify(users, null, 2), 'utf-8');
-      return true;
-    } catch (err) {
-      console.error('Error saving users file:', err);
-      return false;
+  // --- USER OPERATIONS ---
+  async findUserByEmail(email, includeSecret = false) {
+    const cleanEmail = email.trim().toLowerCase();
+    if (isMongoReady()) {
+      const query = User.findOne({ email: cleanEmail });
+      if (includeSecret) {
+        query.select('+passwordHash');
+      }
+      return await query.lean();
     }
+    const users = readJsonUsers();
+    const found = users.find((u) => u.email.toLowerCase() === cleanEmail) || null;
+    if (!found) return null;
+    if (includeSecret) return { ...found };
+    const { passwordHash, ...safeUser } = found;
+    return safeUser;
   },
 
-  findUserByEmail(email) {
-    const users = this.getUsers();
-    return users.find((u) => u.email.toLowerCase() === email.toLowerCase()) || null;
+  async findUserById(id) {
+    if (isMongoReady()) {
+      return await User.findOne({ id }).lean();
+    }
+    const users = readJsonUsers();
+    const found = users.find((u) => u.id === id) || null;
+    if (!found) return null;
+    const { passwordHash, ...safeUser } = found;
+    return safeUser;
   },
 
-  findUserById(id) {
-    const users = this.getUsers();
-    return users.find((u) => u.id === id) || null;
-  },
-
-  createUser(user) {
-    const users = this.getUsers();
+  async createUser(user) {
+    if (isMongoReady()) {
+      const doc = await User.create(user);
+      const obj = doc.toObject();
+      delete obj.passwordHash;
+      return obj;
+    }
+    const users = readJsonUsers();
     users.push(user);
-    this.saveUsers(users);
-    return user;
+    writeJsonUsers(users);
+    const { passwordHash, ...safeUser } = user;
+    return safeUser;
   },
 
-  getPosts() {
-    try {
-      const data = fs.readFileSync(POSTS_FILE, 'utf-8');
-      return JSON.parse(data) || [];
-    } catch (err) {
-      console.error('Error reading posts file:', err);
-      return [];
+  // --- POST OPERATIONS ---
+  async getPosts({ status, category, search } = {}) {
+    if (isMongoReady()) {
+      const filter = {};
+      if (status) {
+        filter.status = status;
+      }
+      if (category && category !== 'All') {
+        filter.category = new RegExp(`^${category.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i');
+      }
+      if (search && search.trim()) {
+        const safeRegex = new RegExp(search.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+        filter.$or = [
+          { title: safeRegex },
+          { excerpt: safeRegex },
+          { tags: safeRegex },
+          { 'author.name': safeRegex }
+        ];
+      }
+      return await Post.find(filter).sort({ createdAt: -1 }).lean();
     }
-  },
 
-  savePosts(posts) {
-    try {
-      fs.writeFileSync(POSTS_FILE, JSON.stringify(posts, null, 2), 'utf-8');
-      return true;
-    } catch (err) {
-      console.error('Error saving posts file:', err);
-      return false;
+    let posts = readJsonPosts();
+    if (status) {
+      posts = posts.filter((p) => p.status === status);
     }
+    if (category && category !== 'All') {
+      posts = posts.filter((p) => p.category.toLowerCase() === category.toLowerCase());
+    }
+    if (search && search.trim()) {
+      const q = search.trim().toLowerCase();
+      posts = posts.filter(
+        (p) =>
+          p.title.toLowerCase().includes(q) ||
+          (p.excerpt && p.excerpt.toLowerCase().includes(q)) ||
+          (p.tags && p.tags.some((t) => t.toLowerCase().includes(q))) ||
+          (p.author && p.author.name.toLowerCase().includes(q))
+      );
+    }
+    return posts;
   },
 
-  findPostById(id) {
-    const posts = this.getPosts();
-    return posts.find((p) => p.id === id) || null;
+  async findPostById(idOrSlug) {
+    if (isMongoReady()) {
+      const conditions = [{ id: idOrSlug }, { slug: idOrSlug }];
+      if (mongoose.Types.ObjectId.isValid(idOrSlug)) {
+        conditions.push({ _id: idOrSlug });
+      }
+      return await Post.findOne({ $or: conditions }).lean();
+    }
+    const posts = readJsonPosts();
+    return posts.find((p) => p.id === idOrSlug || p.slug === idOrSlug) || null;
   },
 
-  createPost(post) {
-    const posts = this.getPosts();
+  async createPost(post) {
+    if (isMongoReady()) {
+      const doc = await Post.create(post);
+      return doc.toJSON();
+    }
+    const posts = readJsonPosts();
     posts.unshift(post);
-    this.savePosts(posts);
+    writeJsonPosts(posts);
     return post;
   },
 
-  updatePost(id, updatedFields) {
-    const posts = this.getPosts();
+  async updatePost(id, updatedFields) {
+    if (isMongoReady()) {
+      return await Post.findOneAndUpdate(
+        { id },
+        { $set: updatedFields },
+        { new: true, runValidators: true }
+      ).lean();
+    }
+    const posts = readJsonPosts();
     const index = posts.findIndex((p) => p.id === id);
     if (index === -1) return null;
-
     posts[index] = { ...posts[index], ...updatedFields };
-    this.savePosts(posts);
+    writeJsonPosts(posts);
     return posts[index];
   },
 
-  deletePost(id) {
-    const posts = this.getPosts();
+  async deletePost(id) {
+    if (isMongoReady()) {
+      const res = await Post.deleteOne({ id });
+      return res.deletedCount > 0;
+    }
+    const posts = readJsonPosts();
     const filtered = posts.filter((p) => p.id !== id);
     if (filtered.length === posts.length) return false;
-    this.savePosts(filtered);
+    writeJsonPosts(filtered);
     return true;
+  },
+
+  async incrementViews(id) {
+    if (isMongoReady()) {
+      return await Post.findOneAndUpdate(
+        { id },
+        { $inc: { views: 1 } },
+        { new: true }
+      ).lean();
+    }
+    const posts = readJsonPosts();
+    const index = posts.findIndex((p) => p.id === id);
+    if (index === -1) return null;
+    posts[index].views = (posts[index].views || 0) + 1;
+    writeJsonPosts(posts);
+    return posts[index];
+  },
+
+  async addReaction(id, reactionKey) {
+    if (isMongoReady()) {
+      return await Post.findOneAndUpdate(
+        { id },
+        { $inc: { [`reactions.${reactionKey}`]: 1 } },
+        { new: true }
+      ).lean();
+    }
+    const posts = readJsonPosts();
+    const index = posts.findIndex((p) => p.id === id);
+    if (index === -1) return null;
+    if (!posts[index].reactions) {
+      posts[index].reactions = { fire: 0, insight: 0, shipped: 0, relatable: 0 };
+    }
+    posts[index].reactions[reactionKey] = (posts[index].reactions[reactionKey] || 0) + 1;
+    writeJsonPosts(posts);
+    return posts[index];
+  },
+
+  async addComment(id, commentObj) {
+    if (isMongoReady()) {
+      return await Post.findOneAndUpdate(
+        { id },
+        { $push: { comments: commentObj } },
+        { new: true }
+      ).lean();
+    }
+    const posts = readJsonPosts();
+    const index = posts.findIndex((p) => p.id === id);
+    if (index === -1) return null;
+    if (!posts[index].comments) posts[index].comments = [];
+    posts[index].comments.push(commentObj);
+    writeJsonPosts(posts);
+    return posts[index];
   }
 };
 

@@ -6,7 +6,7 @@
 let storyTags = ["Architecture", "SystemDesign"];
 let activeEditStoryId = null;
 
-document.addEventListener("DOMContentLoaded", () => {
+document.addEventListener("DOMContentLoaded", async () => {
   const user = Storage.getUser();
   if (!user) {
     showToast("Please sign in or create an account to write stories.", "info");
@@ -16,7 +16,7 @@ document.addEventListener("DOMContentLoaded", () => {
     return;
   }
 
-  checkForEditMode();
+  await checkForEditMode();
   setupToolbar();
   setupTagsSystem();
   setupWordAndSpeechCounters();
@@ -24,12 +24,19 @@ document.addEventListener("DOMContentLoaded", () => {
   setupViewModeToggle();
 });
 
-function checkForEditMode() {
+async function checkForEditMode() {
   const urlParams = new URLSearchParams(window.location.search);
   const editId = urlParams.get("edit") || urlParams.get("id");
   if (!editId) return;
 
-  const story = Storage.getStoryById(editId);
+  let story = Storage.getStoryById(editId);
+  if (!story) {
+    try {
+      story = await Api.getPostById(editId);
+    } catch (err) {
+      console.warn("Failed to fetch story for editing:", err.message);
+    }
+  }
   if (!story) return;
 
   activeEditStoryId = story.id;
@@ -292,26 +299,33 @@ async function handleSaveStory(status = "published") {
     readTime: readTime
   };
 
-  showToast("Saving story via Express REST API...", "info", 1500);
+  showToast("Saving story to database...", "info", 1500);
 
+  let savedStory = null;
   try {
-    let savedStory;
     if (activeEditStoryId) {
-      // PUT /api/posts/:id
       const res = await Api.updatePost(activeEditStoryId, storyPayload);
       savedStory = res.post;
     } else {
-      // POST /api/posts
       const res = await Api.createPost(storyPayload);
       savedStory = res.post;
     }
 
     if (savedStory) {
       Storage.saveStory(savedStory);
-      showToast(status === "draft" ? "Draft saved via Express API!" : "Story published to Express Backend! 🚀", "success");
+      showToast(status === "draft" ? "Draft saved to database!" : "Story published to database! 🚀", "success");
     }
   } catch (err) {
-    console.warn("API save failed, saving to local storage:", err.message);
+    if (!err.isOffline) {
+      if (err.status === 401) {
+        showToast("Please sign in again to save stories to the database.", "error", 3500);
+      } else {
+        showToast(err.message || "Failed to save story.", "error", 3500);
+      }
+      return;
+    }
+
+    console.warn("API offline, saving to local storage:", err.message);
     const localStory = {
       id: activeEditStoryId || "story-" + Date.now(),
       ...storyPayload,
@@ -321,11 +335,18 @@ async function handleSaveStory(status = "published") {
       comments: (existing && existing.comments) || []
     };
     Storage.saveStory(localStory);
-    showToast(status === "draft" ? "Saved as draft (Local Mode)!" : "Story published (Local Mode)! 🚀", "success");
+    savedStory = localStory;
+    showToast(status === "draft" ? "Saved as draft (Offline Mode)!" : "Story published (Offline Mode)! 🚀", "success");
   }
 
   setTimeout(() => {
-    window.location.href = status === "draft" ? "dashboard.html" : "index.html";
+    if (status === "draft") {
+      window.location.href = "dashboard.html";
+    } else if (savedStory && savedStory.id) {
+      window.location.href = `blog.html?id=${encodeURIComponent(savedStory.id)}`;
+    } else {
+      window.location.href = "index.html";
+    }
   }, 750);
 }
 

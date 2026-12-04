@@ -10,14 +10,13 @@ const calculateReadTime = (text) => {
 
 /**
  * @route   POST /api/posts
- * @desc    Create a new blog post
- * @access  Private / Public with Author
+ * @desc    Create a new blog post securely in database
+ * @access  Private (JWT Required)
  */
-const createPost = (req, res) => {
+const createPost = async (req, res) => {
   try {
-    const { title, excerpt, content, category, tags, coverImage, status, author } = req.body;
+    const { title, excerpt, content, category, tags, coverImage, status } = req.body;
 
-    // 1. Validation
     if (!title || title.trim().length < 4) {
       return res.status(400).json({
         success: false,
@@ -32,30 +31,13 @@ const createPost = (req, res) => {
       });
     }
 
-    // Determine author from authenticated session or request body or default Kanak
-    let postAuthor = {
-      name: 'Kanak',
-      avatar: 'assets/kanak.jpg',
-      handle: '@kanak_codes',
-      role: 'Lead Author'
+    const postAuthor = {
+      id: req.user.id,
+      name: req.user.name,
+      avatar: req.user.avatar || 'assets/kanak.jpg',
+      handle: req.user.handle || '@' + req.user.name.toLowerCase().replace(/[^a-z0-9]/g, '_'),
+      role: req.user.role || 'Author'
     };
-
-    if (req.user) {
-      postAuthor = {
-        id: req.user.id,
-        name: req.user.name,
-        avatar: req.user.avatar || 'assets/kanak.jpg',
-        handle: req.user.handle || '@' + req.user.name.toLowerCase().replace(/[^a-z0-9]/g, '_'),
-        role: req.user.role || 'Author'
-      };
-    } else if (author && author.name) {
-      postAuthor = {
-        name: author.name,
-        avatar: author.avatar || 'assets/kanak.jpg',
-        handle: author.handle || '@' + author.name.toLowerCase().replace(/[^a-z0-9]/g, '_'),
-        role: author.role || 'Contributor'
-      };
-    }
 
     const cleanTitle = title.trim();
     const cleanContent = content.trim();
@@ -67,7 +49,7 @@ const createPost = (req, res) => {
       slug: cleanTitle.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, ''),
       category: category || 'Architecture',
       tags: Array.isArray(tags) && tags.length > 0 ? tags : ['Engineering'],
-      excerpt: excerpt ? excerpt.trim() : cleanContent.substring(0, 140) + '...',
+      excerpt: excerpt && excerpt.trim() ? excerpt.trim() : cleanContent.substring(0, 140) + '...',
       content: cleanContent,
       coverImage: coverImage && coverImage.trim() ? coverImage.trim() : fallbackCover,
       author: postAuthor,
@@ -79,12 +61,12 @@ const createPost = (req, res) => {
       comments: []
     };
 
-    db.createPost(newPost);
+    const savedPost = await db.createPost(newPost);
 
     return res.status(201).json({
       success: true,
-      message: 'Blog post created successfully!',
-      post: newPost
+      message: 'Blog post created and stored in database!',
+      post: savedPost
     });
   } catch (err) {
     console.error('Create Post Error:', err);
@@ -97,40 +79,18 @@ const createPost = (req, res) => {
 
 /**
  * @route   GET /api/posts
- * @desc    Get all blog posts (supports ?category= & ?search= & ?status=)
+ * @desc    Retrieve all blog posts from database (supports ?category= & ?search= & ?status=)
  * @access  Public
  */
-const getPosts = (req, res) => {
+const getPosts = async (req, res) => {
   try {
     const { category, search, status } = req.query;
-    let posts = db.getPosts();
-
-    // Filter by status (default returns all, or filter by published/draft)
-    if (status) {
-      posts = posts.filter((p) => p.status === status);
-    }
-
-    // Filter by category
-    if (category && category !== 'All') {
-      posts = posts.filter(
-        (p) => p.category.toLowerCase() === category.toLowerCase()
-      );
-    }
-
-    // Filter by search keyword
-    if (search && search.trim()) {
-      const q = search.trim().toLowerCase();
-      posts = posts.filter(
-        (p) =>
-          p.title.toLowerCase().includes(q) ||
-          p.excerpt.toLowerCase().includes(q) ||
-          (p.tags && p.tags.some((t) => t.toLowerCase().includes(q))) ||
-          (p.author && p.author.name.toLowerCase().includes(q))
-      );
-    }
+    const posts = await db.getPosts({ status, category, search });
+    const dbInfo = db.getStatus();
 
     return res.status(200).json({
       success: true,
+      provider: dbInfo.provider,
       count: posts.length,
       posts: posts
     });
@@ -138,55 +98,63 @@ const getPosts = (req, res) => {
     console.error('Get Posts Error:', err);
     return res.status(500).json({
       success: false,
-      message: 'Failed to retrieve blog posts.'
+      message: 'Failed to retrieve blog posts from database.'
     });
   }
 };
 
 /**
  * @route   GET /api/posts/:id
- * @desc    Get single blog post by ID (increments views)
+ * @desc    Get single blog post details by ID or slug (increments views in database)
  * @access  Public
  */
-const getPostById = (req, res) => {
+const getPostById = async (req, res) => {
   try {
-    const post = db.findPostById(req.params.id);
-    if (!post) {
+    const existing = await db.findPostById(req.params.id);
+    if (!existing) {
       return res.status(404).json({
         success: false,
         message: 'Blog post not found.'
       });
     }
 
-    // Increment views
-    post.views = (post.views || 0) + 1;
-    db.updatePost(post.id, { views: post.views });
+    const updated = await db.incrementViews(existing.id);
 
     return res.status(200).json({
       success: true,
-      post: post
+      post: updated || existing
     });
   } catch (err) {
     console.error('Get Post By ID Error:', err);
     return res.status(500).json({
       success: false,
-      message: 'Failed to retrieve post.'
+      message: 'Failed to retrieve blog post details.'
     });
   }
 };
 
 /**
  * @route   PUT /api/posts/:id
- * @desc    Update an existing blog post
- * @access  Private / Public
+ * @desc    Update an existing blog post (author ownership verified)
+ * @access  Private (JWT Required)
  */
-const updatePost = (req, res) => {
+const updatePost = async (req, res) => {
   try {
-    const existing = db.findPostById(req.params.id);
+    const existing = await db.findPostById(req.params.id);
     if (!existing) {
       return res.status(404).json({
         success: false,
         message: 'Blog post not found.'
+      });
+    }
+
+    // Ownership authorization check
+    const isOwner = existing.author && existing.author.id === req.user.id;
+    const isLead = req.user.role === 'Lead Author';
+    if (existing.author && existing.author.id && !isOwner && !isLead) {
+      return res.status(403).json({
+        success: false,
+        message: 'Forbidden: You can only edit your own blog posts.'
       });
     }
 
@@ -205,10 +173,10 @@ const updatePost = (req, res) => {
     if (category) updates.category = category;
     if (Array.isArray(tags)) updates.tags = tags;
     if (coverImage) updates.coverImage = coverImage.trim();
-    if (status) updates.status = status;
+    if (status) updates.status = status === 'draft' ? 'draft' : 'published';
     updates.updatedAt = new Date().toISOString();
 
-    const updatedPost = db.updatePost(req.params.id, updates);
+    const updatedPost = await db.updatePost(existing.id, updates);
 
     return res.status(200).json({
       success: true,
@@ -226,24 +194,33 @@ const updatePost = (req, res) => {
 
 /**
  * @route   DELETE /api/posts/:id
- * @desc    Delete a blog post
- * @access  Private / Public
+ * @desc    Delete a blog post (author ownership verified)
+ * @access  Private (JWT Required)
  */
-const deletePost = (req, res) => {
+const deletePost = async (req, res) => {
   try {
-    const post = db.findPostById(req.params.id);
-    if (!post) {
+    const existing = await db.findPostById(req.params.id);
+    if (!existing) {
       return res.status(404).json({
         success: false,
         message: 'Blog post not found.'
       });
     }
 
-    db.deletePost(req.params.id);
+    const isOwner = existing.author && existing.author.id === req.user.id;
+    const isLead = req.user.role === 'Lead Author';
+    if (existing.author && existing.author.id && !isOwner && !isLead) {
+      return res.status(403).json({
+        success: false,
+        message: 'Forbidden: You can only delete your own blog posts.'
+      });
+    }
+
+    await db.deletePost(existing.id);
 
     return res.status(200).json({
       success: true,
-      message: 'Post deleted successfully!'
+      message: 'Post deleted from database!'
     });
   } catch (err) {
     console.error('Delete Post Error:', err);
@@ -259,17 +236,17 @@ const deletePost = (req, res) => {
  * @desc    React to a post (fire, insight, shipped, relatable)
  * @access  Public
  */
-const addReaction = (req, res) => {
+const addReaction = async (req, res) => {
   try {
-    const post = db.findPostById(req.params.id);
-    if (!post) {
+    const existing = await db.findPostById(req.params.id);
+    if (!existing) {
       return res.status(404).json({
         success: false,
         message: 'Blog post not found.'
       });
     }
 
-    const { reaction } = req.body; // 'fire' | 'insight' | 'shipped' | 'relatable'
+    const { reaction } = req.body;
     if (!['fire', 'insight', 'shipped', 'relatable'].includes(reaction)) {
       return res.status(400).json({
         success: false,
@@ -277,16 +254,11 @@ const addReaction = (req, res) => {
       });
     }
 
-    if (!post.reactions) {
-      post.reactions = { fire: 0, insight: 0, shipped: 0, relatable: 0 };
-    }
-
-    post.reactions[reaction] = (post.reactions[reaction] || 0) + 1;
-    db.updatePost(post.id, { reactions: post.reactions });
+    const updatedPost = await db.addReaction(existing.id, reaction);
 
     return res.status(200).json({
       success: true,
-      reactions: post.reactions
+      reactions: updatedPost.reactions
     });
   } catch (err) {
     console.error('Add Reaction Error:', err);
@@ -302,10 +274,10 @@ const addReaction = (req, res) => {
  * @desc    Add a comment to a post
  * @access  Public
  */
-const addComment = (req, res) => {
+const addComment = async (req, res) => {
   try {
-    const post = db.findPostById(req.params.id);
-    if (!post) {
+    const existing = await db.findPostById(req.params.id);
+    if (!existing) {
       return res.status(404).json({
         success: false,
         message: 'Blog post not found.'
@@ -320,24 +292,19 @@ const addComment = (req, res) => {
       });
     }
 
-    if (!post.comments) {
-      post.comments = [];
-    }
-
     const newComment = {
       id: 'c-' + Date.now(),
-      author: author.trim(),
-      text: text.trim(),
+      author: author.trim().slice(0, 80),
+      text: text.trim().slice(0, 2000),
       date: new Date().toISOString()
     };
 
-    post.comments.push(newComment);
-    db.updatePost(post.id, { comments: post.comments });
+    const updatedPost = await db.addComment(existing.id, newComment);
 
     return res.status(201).json({
       success: true,
       comment: newComment,
-      comments: post.comments
+      comments: updatedPost.comments
     });
   } catch (err) {
     console.error('Add Comment Error:', err);

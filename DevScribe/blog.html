@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Read full technical article on DevScribe by Kanak" />
+  <title>Article Details &bull; DevScribe by Kanak</title>
+  <link rel="stylesheet" href="css/style.css" />
+  <link rel="stylesheet" href="css/home.css" />
+  <link rel="stylesheet" href="css/blog.css" />
+</head>
+<body>
+
+  <!-- Reading Progress Bar -->
+  <div id="reading-progress-bar"></div>
+
+  <!-- Navigation Bar -->
+  <header class="navbar">
+    <div class="container nav-container">
+      <a href="index.html" class="brand-wrapper" aria-label="DevScribe Home">
+        <div class="brand-logo-icon">
+          <span>DS</span>
+        </div>
+        <div class="brand-title-group">
+          <h2>DevScribe <span class="brand-badge">PRO</span></h2>
+          <span class="brand-tagline">Engineering Journal</span>
+        </div>
+      </a>
+
+      <ul class="nav-links" id="nav-links">
+        <li><a href="index.html" class="nav-link">Home</a></li>
+        <li><a href="dashboard.html" class="nav-link">Dashboard</a></li>
+        <li><a href="create-blog.html" class="nav-link">Write</a></li>
+        <li><a href="login.html" class="nav-link">Sign In</a></li>
+      </ul>
+
+      <div class="nav-controls">
+        <div class="font-controls" title="Adjust Reader Text Size">
+          <button id="font-decrease" class="font-btn" aria-label="Decrease text size">A-</button>
+          <button id="font-increase" class="font-btn" aria-label="Increase text size">A+</button>
+        </div>
+
+        <button id="theme-toggle-btn" class="theme-select-btn" title="Cycle Themes (Obsidian / Parchment / Aurora)">
+          <span>🌑 Obsidian</span>
+        </button>
+
+        <a href="create-blog.html" class="btn btn-primary btn-sm nav-write-btn">
+          <span>+ Write</span>
+        </a>
+
+        <button id="mobile-menu-toggle" class="mobile-toggle-btn" aria-label="Toggle navigation menu">&#9776;</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Article View -->
+  <main class="main-content">
+    <div class="container blog-detail-container">
+
+      <!-- Top Breadcrumb -->
+      <nav class="blog-breadcrumb" aria-label="Breadcrumb">
+        <a href="index.html" class="back-feed-link">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="19" y1="12" x2="5" y2="12"></line>
+            <polyline points="12 19 5 12 12 5"></polyline>
+          </svg>
+          <span>Back to All Stories</span>
+        </a>
+        <span id="detail-source-pill" class="detail-source-pill">Loading from database...</span>
+      </nav>
+
+      <!-- Dynamic Blog Details Area -->
+      <section id="blog-detail-root" aria-live="polite">
+        <div class="blog-skeleton-card">
+          <div class="skeleton-line short"></div>
+          <div class="skeleton-line title"></div>
+          <div class="skeleton-line title-2"></div>
+          <div class="skeleton-cover"></div>
+          <div class="skeleton-line"></div>
+          <div class="skeleton-line"></div>
+          <div class="skeleton-line medium"></div>
+        </div>
+      </section>
+
+      <!-- More Stories Section -->
+      <section id="related-stories-section" class="related-stories-section" style="display: none;" aria-label="More Articles">
+        <div class="related-header-row">
+          <h2>More from DevScribe</h2>
+          <a href="index.html" class="btn btn-secondary btn-sm">Browse All &rarr;</a>
+        </div>
+        <div id="related-stories-grid" class="related-stories-grid"></div>
+      </section>
+
+    </div>
+  </main>
+
+  <div id="toast-container" aria-live="polite"></div>
+
+  <!-- Footer -->
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer-grid">
+        <div class="footer-bio">
+          <div class="brand-wrapper" style="margin-bottom: 0.85rem;">
+            <div class="brand-avatar-ring" style="width: 38px; height: 38px;">
+              <img src="assets/kanak.jpg" alt="Kanak" class="brand-avatar-img" onerror="this.src='assets/kanak.jpg'; this.onerror=null;" />
+            </div>
+            <div class="brand-title-group">
+              <h2 style="font-size: 1.15rem;">DevScribe <span style="font-size: 0.75rem; color: var(--text-muted); font-weight: normal;">by Kanak</span></h2>
+            </div>
+          </div>
+          <p>
+            An independent engineering publication curated by Kanak. Focused on zero-dependency JavaScript, scalable distributed systems, and modern CSS architecture.
+          </p>
+        </div>
+
+        <div class="footer-links-col">
+          <h4>Navigation</h4>
+          <ul>
+            <li><a href="index.html">Home</a></li>
+            <li><a href="dashboard.html">Dashboard</a></li>
+            <li><a href="create-blog.html">Write Story</a></li>
+            <li><a href="login.html">Sign In</a></li>
+            <li><a href="register.html">Register</a></li>
+          </ul>
+        </div>
+
+        <div class="footer-links-col">
+          <h4>Author &amp; Docs</h4>
+          <ul>
+            <li><a href="https://github.com/kanakpml25-ctrl" target="_blank">GitHub Profile &rarr;</a></li>
+            <li><a href="dashboard.html">Author Analytics &rarr;</a></li>
+            <li><a href="docs/HTML_CSS_JS_GUIDE.md" target="_blank">Engineering Guide &rarr;</a></li>
+            <li><a href="docs/DEV_ENVIRONMENT.md" target="_blank">Dev Setup Notes &rarr;</a></li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="footer-bottom-bar">
+        <p>&copy; 2026 DevScribe by Kanak. All rights reserved.</p>
+        <p>Crafted by Kanak &bull; MongoDB &amp; Express Powered</p>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Scripts -->
+  <script src="js/api.js"></script>
+  <script src="js/app.js"></script>
+  <script src="js/blog.js"></script>
+</body>
+</html>

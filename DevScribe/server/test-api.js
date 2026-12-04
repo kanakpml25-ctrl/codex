@@ -3,6 +3,7 @@ const app = require('./server');
 const PORT = 5001; // Test on port 5001 to avoid conflicting with active servers
 
 async function runTests() {
+  await app.initDatabase();
   const server = app.listen(PORT, async () => {
     console.log(`\n=================================================`);
     console.log(`🧪 Running Comprehensive DevScribe API Test Suite`);
@@ -202,7 +203,60 @@ async function runTests() {
         if (!data.comments || data.comments.length === 0) throw new Error('Comment was not recorded');
       });
 
-      // 13. Delete Post
+      // 13. Security: Unauthenticated POST /api/posts is rejected (401)
+      await test('POST /api/posts rejects unauthenticated requests with 401', async () => {
+        const res = await fetch(`${BASE_URL}/posts`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            title: 'Unauthorized Test Post',
+            content: 'Should not be stored without authentication.'
+          })
+        });
+        if (res.status !== 401) throw new Error(`Expected 401 Unauthorized, got ${res.status}`);
+      });
+
+      // 14. Security: GET /api/auth/me returns user without passwordHash
+      await test('GET /api/auth/me hides passwordHash from response', async () => {
+        const res = await fetch(`${BASE_URL}/auth/me`, {
+          headers: { 'Authorization': `Bearer ${userToken}` }
+        });
+        const data = await res.json();
+        if (!data.success || !data.user) throw new Error('Failed to fetch /auth/me');
+        if ('passwordHash' in data.user) throw new Error('Security breach: passwordHash exposed!');
+      });
+
+      // 15. Security: NoSQL injection operator payload rejected
+      await test('POST /api/auth/login blocks NoSQL operator injection payload', async () => {
+        const res = await fetch(`${BASE_URL}/auth/login`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            email: { $ne: '' },
+            password: { $ne: '' }
+          })
+        });
+        if (res.status !== 400) throw new Error(`Expected 400 Bad Request, got ${res.status}`);
+      });
+
+      // 16. Individual Blog Details endpoint (GET /api/posts/:id increments views)
+      await test('GET /api/posts/:id retrieves individual blog details and increments views', async () => {
+        const res = await fetch(`${BASE_URL}/posts/${createdPostId}`);
+        const data = await res.json();
+        if (!data.success || !data.post) throw new Error('Failed to fetch single blog details');
+        if (data.post.id !== createdPostId) throw new Error('Returned post ID mismatch');
+        if (data.post.views < 1) throw new Error('Views did not increment');
+      });
+
+      // 17. Blog details HTML page serves properly
+      await test('GET /blog.html serves individual blog details page', async () => {
+        const res = await fetch(`http://localhost:${PORT}/blog.html?id=${createdPostId}`);
+        const html = await res.text();
+        if (res.status !== 200) throw new Error(`Expected 200 OK, got ${res.status}`);
+        if (!html.includes('blog-detail-root')) throw new Error('blog.html missing blog-detail-root');
+      });
+
+      // 18. Delete Post
       await test('DELETE /api/posts/:id removes post', async () => {
         const res = await fetch(`${BASE_URL}/posts/${createdPostId}`, {
           method: 'DELETE',

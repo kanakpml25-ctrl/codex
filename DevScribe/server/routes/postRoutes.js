@@ -1,14 +1,16 @@
 const express = require('express');
 const router = express.Router();
 const postController = require('../controllers/postController');
-const { optionalAuth, requireAuth } = require('../middleware/authMiddleware');
+const { requireAuth } = require('../middleware/authMiddleware');
 
-// Blog CRUD routes
+// Public Blog Retrieval routes
 router.get('/', postController.getPosts);
-router.post('/', optionalAuth, postController.createPost);
 router.get('/:id', postController.getPostById);
-router.put('/:id', optionalAuth, postController.updatePost);
-router.delete('/:id', optionalAuth, postController.deletePost);
+
+// Protected Blog Management routes (JWT Required)
+router.post('/', requireAuth, postController.createPost);
+router.put('/:id', requireAuth, postController.updatePost);
+router.delete('/:id', requireAuth, postController.deletePost);
 
 // Social Engagement routes
 router.post('/:id/react', postController.addReaction);
