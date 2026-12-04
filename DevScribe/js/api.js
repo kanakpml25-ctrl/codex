@@ -4,11 +4,15 @@
  * Includes friendly connection diagnosis, OTP verification APIs, and zero-crash fallback.
  */
 
+const isLiveOrSameOriginServer =
+  window.location.protocol.startsWith('http') &&
+  (window.location.port === '5000' ||
+    (!window.location.hostname.includes('localhost') &&
+      !window.location.hostname.includes('127.0.0.1')));
+
 const API_CONFIG = {
-  // If served directly from Express on :5000, use relative '/api', else absolute URL
-  baseUrl: window.location.origin.includes(':5000')
-    ? '/api'
-    : 'http://localhost:5000/api',
+  // Use relative '/api' on live deployments (Vercel/Render/Netlify) or Express port 5000
+  baseUrl: isLiveOrSameOriginServer ? '/api' : 'http://localhost:5000/api',
   tokenKey: 'devscribe_jwt_token',
   isBackendAvailable: null,
   databaseProvider: null
@@ -59,19 +63,23 @@ const Api = {
       badge = document.createElement('div');
       badge.id = 'api-status-badge';
       badge.style.position = 'fixed';
-      badge.style.bottom = '1rem';
-      badge.style.left = '1rem';
-      badge.style.zIndex = '999';
-      badge.style.padding = '0.35rem 0.75rem';
+      badge.style.bottom = '0.85rem';
+      badge.style.left = '0.85rem';
+      badge.style.zIndex = '400';
+      badge.style.padding = '0.32rem 0.72rem';
       badge.style.borderRadius = '9999px';
-      badge.style.fontSize = '0.74rem';
+      badge.style.fontSize = '0.72rem';
       badge.style.fontWeight = '700';
       badge.style.display = 'inline-flex';
       badge.style.alignItems = 'center';
       badge.style.gap = '0.45rem';
       badge.style.boxShadow = '0 2px 8px rgba(0,0,0,0.3)';
       badge.style.backdropFilter = 'blur(8px)';
+      badge.style.cursor = 'pointer';
       badge.style.transition = 'all 0.3s ease';
+      badge.onclick = () => {
+        badge.style.display = 'none';
+      };
       document.body.appendChild(badge);
     }
 
@@ -81,17 +89,17 @@ const Api = {
       badge.style.color = '#10b981';
       badge.style.border = '1px solid rgba(16, 185, 129, 0.4)';
       badge.title = isMongo
-        ? `Connected to MongoDB (${dbInfo.database || 'devscribe'})`
-        : 'Express API Connected (Local JSON Persistence Fallback)';
+        ? `Connected to MongoDB (${dbInfo.database || 'devscribe'}) — Click to hide`
+        : 'Express API Connected (Local Store) — Click to hide';
       badge.innerHTML = `<span style="width:7px;height:7px;border-radius:50%;background:#10b981;box-shadow:0 0 6px #10b981;"></span> ${
-        isMongo ? 'MongoDB Connected (Port 5000)' : 'Express API Connected (Local DB)'
+        isMongo ? 'MongoDB Connected' : 'API Connected'
       }`;
     } else {
       badge.style.background = 'rgba(245, 158, 11, 0.15)';
       badge.style.color = '#f59e0b';
       badge.style.border = '1px solid rgba(245, 158, 11, 0.4)';
-      badge.title = 'Run start.bat or "npm start" in terminal to launch the Express backend';
-      badge.innerHTML = `<span style="width:7px;height:7px;border-radius:50%;background:#f59e0b;"></span> Backend Server Offline (Run start.bat)`;
+      badge.title = 'Offline fallback mode active — Click to hide';
+      badge.innerHTML = `<span style="width:7px;height:7px;border-radius:50%;background:#f59e0b;"></span> Offline Cache Mode`;
     }
   },
 
@@ -197,6 +205,29 @@ const Api = {
     return result;
   },
 
+  async getMe() {
+    return await this.request('/auth/me', { method: 'GET' });
+  },
+
+  async updateProfile(profileData) {
+    return await this.request('/auth/profile', {
+      method: 'PUT',
+      body: JSON.stringify(profileData)
+    });
+  },
+
+  async logout() {
+    try {
+      if (this.getToken()) {
+        await this.request('/auth/logout', { method: 'POST' });
+      }
+    } catch (err) {
+      // Clear local token regardless of network state
+    } finally {
+      this.clearToken();
+    }
+  },
+
   // ==========================================================================
   // 4. Create Blog API
   // ==========================================================================
@@ -215,6 +246,15 @@ const Api = {
     const endpoint = query ? `/posts?${query}` : '/posts';
     const result = await this.request(endpoint, { method: 'GET' });
     return result.posts || [];
+  },
+
+  // ==========================================================================
+  // 5b. Get Logged-In User's Dashboard Posts (Private JWT Route)
+  // ==========================================================================
+  async getMyPosts(params = {}) {
+    const query = new URLSearchParams(params).toString();
+    const endpoint = query ? `/posts/my?${query}` : '/posts/my';
+    return await this.request(endpoint, { method: 'GET' });
   },
 
   // ==========================================================================

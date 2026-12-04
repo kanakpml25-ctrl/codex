@@ -7,6 +7,8 @@ const fs = require('fs');
 const db = require('./config/db');
 const authRoutes = require('./routes/authRoutes');
 const postRoutes = require('./routes/postRoutes');
+const postController = require('./controllers/postController');
+const { requireAuth } = require('./middleware/authMiddleware');
 const { securityHeaders, sanitizeRequest } = require('./middleware/securityMiddleware');
 
 const app = express();
@@ -62,6 +64,8 @@ app.use('/api', authRoutes);
 // 3. Blog post routes (/api/posts) and alias (/api/blogs)
 app.use('/api/posts', postRoutes);
 app.use('/api/blogs', postRoutes);
+// Private Dashboard API route (returns only logged-in user's blogs)
+app.get('/api/dashboard/posts', requireAuth, postController.getMyPosts);
 
 // Static frontend file serving (supporting both DevScribe and root)
 const DEVSCRIBE_DIR = path.join(__dirname, '..', 'DevScribe');

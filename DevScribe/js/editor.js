@@ -7,12 +7,12 @@ let storyTags = ["Architecture", "SystemDesign"];
 let activeEditStoryId = null;
 
 document.addEventListener("DOMContentLoaded", async () => {
-  const user = Storage.getUser();
+  const user = await Storage.verifySession();
   if (!user) {
-    showToast("Please sign in or create an account to write stories.", "info");
+    showToast("Please sign in to write or edit stories.", "info");
     setTimeout(() => {
-      window.location.href = "login.html";
-    }, 400);
+      window.location.replace("login.html?redirect=create-blog.html");
+    }, 300);
     return;
   }
 

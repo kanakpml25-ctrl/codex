@@ -1,15 +1,38 @@
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 const mongoose = require('mongoose');
 const User = require('../models/User');
 const Post = require('../models/Post');
 
-const DATA_DIR = path.join(__dirname, '..', 'data');
+const BUNDLE_DATA_DIR = path.join(__dirname, '..', 'data');
+const TMP_DATA_DIR = path.join(os.tmpdir(), 'devscribe-data');
+
+function resolveWritableDataDir() {
+  if (process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME) {
+    return TMP_DATA_DIR;
+  }
+  try {
+    if (!fs.existsSync(BUNDLE_DATA_DIR)) {
+      fs.mkdirSync(BUNDLE_DATA_DIR, { recursive: true });
+    }
+    fs.accessSync(BUNDLE_DATA_DIR, fs.constants.W_OK);
+    return BUNDLE_DATA_DIR;
+  } catch (err) {
+    return TMP_DATA_DIR;
+  }
+}
+
+const DATA_DIR = resolveWritableDataDir();
 const USERS_FILE = path.join(DATA_DIR, 'users.json');
 const POSTS_FILE = path.join(DATA_DIR, 'posts.json');
 
 if (!fs.existsSync(DATA_DIR)) {
-  fs.mkdirSync(DATA_DIR, { recursive: true });
+  try {
+    fs.mkdirSync(DATA_DIR, { recursive: true });
+  } catch (err) {
+    // Handled by in-memory fallback below
+  }
 }
 
 // Initial seed data
@@ -247,39 +270,65 @@ When internal service-to-service communication exceeds 50,000 requests per secon
   }
 ];
 
-// Ensure local fallback JSON files exist
-if (!fs.existsSync(USERS_FILE)) {
-  fs.writeFileSync(USERS_FILE, JSON.stringify(SEED_USERS, null, 2), 'utf-8');
+// Ensure local fallback JSON files exist (seeding from bundle or defaults)
+function initJsonFiles() {
+  try {
+    if (!fs.existsSync(USERS_FILE)) {
+      const bundleUsers = path.join(BUNDLE_DATA_DIR, 'users.json');
+      const initialUsers = fs.existsSync(bundleUsers)
+        ? fs.readFileSync(bundleUsers, 'utf-8')
+        : JSON.stringify(SEED_USERS, null, 2);
+      fs.writeFileSync(USERS_FILE, initialUsers, 'utf-8');
+    }
+    if (!fs.existsSync(POSTS_FILE)) {
+      const bundlePosts = path.join(BUNDLE_DATA_DIR, 'posts.json');
+      const initialPosts = fs.existsSync(bundlePosts)
+        ? fs.readFileSync(bundlePosts, 'utf-8')
+        : JSON.stringify(SEED_POSTS, null, 2);
+      fs.writeFileSync(POSTS_FILE, initialPosts, 'utf-8');
+    }
+  } catch (err) {
+    console.warn('[Database] Filesystem init skipped, using in-memory store:', err.message);
+  }
 }
-if (!fs.existsSync(POSTS_FILE)) {
-  fs.writeFileSync(POSTS_FILE, JSON.stringify(SEED_POSTS, null, 2), 'utf-8');
-}
+initJsonFiles();
+
+let memoryUsers = [...SEED_USERS];
+let memoryPosts = [...SEED_POSTS];
 
 // Local JSON Helpers (used automatically if MONGODB_URI is not configured or unreachable)
 function readJsonUsers() {
   try {
-    return JSON.parse(fs.readFileSync(USERS_FILE, 'utf-8')) || [];
+    return JSON.parse(fs.readFileSync(USERS_FILE, 'utf-8')) || memoryUsers;
   } catch (err) {
-    console.error('Error reading users file:', err);
-    return [];
+    return memoryUsers;
   }
 }
 
 function writeJsonUsers(users) {
-  fs.writeFileSync(USERS_FILE, JSON.stringify(users, null, 2), 'utf-8');
+  memoryUsers = users;
+  try {
+    fs.writeFileSync(USERS_FILE, JSON.stringify(users, null, 2), 'utf-8');
+  } catch (err) {
+    // Kept in memoryUsers when FS is read-only
+  }
 }
 
 function readJsonPosts() {
   try {
-    return JSON.parse(fs.readFileSync(POSTS_FILE, 'utf-8')) || [];
+    return JSON.parse(fs.readFileSync(POSTS_FILE, 'utf-8')) || memoryPosts;
   } catch (err) {
-    console.error('Error reading posts file:', err);
-    return [];
+    return memoryPosts;
   }
 }
 
 function writeJsonPosts(posts) {
-  fs.writeFileSync(POSTS_FILE, JSON.stringify(posts, null, 2), 'utf-8');
+  memoryPosts = posts;
+  try {
+    fs.writeFileSync(POSTS_FILE, JSON.stringify(posts, null, 2), 'utf-8');
+  } catch (err) {
+    // Kept in memoryPosts when FS is read-only
+  }
 }
 
 let useMongo = false;
@@ -401,10 +450,78 @@ const db = {
     return safeUser;
   },
 
+  async updateUser(id, updatedFields) {
+    if (isMongoReady()) {
+      const updatedUser = await User.findOneAndUpdate(
+        { id },
+        { $set: updatedFields },
+        { new: true, runValidators: true }
+      ).lean();
+      if (!updatedUser) return null;
+
+      // Sync updated profile details onto the author's posts
+      const authorSync = {};
+      if (updatedFields.name) authorSync['author.name'] = updatedFields.name;
+      if (updatedFields.handle) authorSync['author.handle'] = updatedFields.handle;
+      if (updatedFields.avatar) authorSync['author.avatar'] = updatedFields.avatar;
+      if (Object.keys(authorSync).length > 0) {
+        await Post.updateMany({ 'author.id': id }, { $set: authorSync });
+      }
+
+      delete updatedUser.passwordHash;
+      return updatedUser;
+    }
+
+    const users = readJsonUsers();
+    const idx = users.findIndex((u) => u.id === id);
+    if (idx === -1) return null;
+    users[idx] = { ...users[idx], ...updatedFields };
+    writeJsonUsers(users);
+
+    // Sync updated profile details onto the author's posts in JSON store
+    const posts = readJsonPosts();
+    let postsChanged = false;
+    posts.forEach((p) => {
+      if (p.author && p.author.id === id) {
+        if (updatedFields.name) p.author.name = updatedFields.name;
+        if (updatedFields.handle) p.author.handle = updatedFields.handle;
+        if (updatedFields.avatar) p.author.avatar = updatedFields.avatar;
+        postsChanged = true;
+      }
+    });
+    if (postsChanged) {
+      writeJsonPosts(posts);
+    }
+
+    const { passwordHash, ...safeUser } = users[idx];
+    return safeUser;
+  },
+
   // --- POST OPERATIONS ---
-  async getPosts({ status, category, search } = {}) {
+  async getPosts({ status, category, search, sort, authorId } = {}) {
+    const sortBy = (items) => {
+      const copy = [...items];
+      if (sort === 'views') {
+        return copy.sort((a, b) => (b.views || 0) - (a.views || 0));
+      }
+      if (sort === 'reactions') {
+        const sumRx = (p) => {
+          const rx = p.reactions || {};
+          return (rx.fire || 0) + (rx.insight || 0) + (rx.shipped || 0) + (rx.relatable || 0);
+        };
+        return copy.sort((a, b) => sumRx(b) - sumRx(a));
+      }
+      if (sort === 'oldest') {
+        return copy.sort((a, b) => new Date(a.createdAt || 0) - new Date(b.createdAt || 0));
+      }
+      return copy.sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
+    };
+
     if (isMongoReady()) {
       const filter = {};
+      if (authorId) {
+        filter['author.id'] = authorId;
+      }
       if (status) {
         filter.status = status;
       }
@@ -416,14 +533,19 @@ const db = {
         filter.$or = [
           { title: safeRegex },
           { excerpt: safeRegex },
+          { content: safeRegex },
           { tags: safeRegex },
           { 'author.name': safeRegex }
         ];
       }
-      return await Post.find(filter).sort({ createdAt: -1 }).lean();
+      const docs = await Post.find(filter).sort({ createdAt: -1 }).lean();
+      return sortBy(docs);
     }
 
     let posts = readJsonPosts();
+    if (authorId) {
+      posts = posts.filter((p) => p.author && p.author.id === authorId);
+    }
     if (status) {
       posts = posts.filter((p) => p.status === status);
     }
@@ -436,11 +558,12 @@ const db = {
         (p) =>
           p.title.toLowerCase().includes(q) ||
           (p.excerpt && p.excerpt.toLowerCase().includes(q)) ||
+          (p.content && p.content.toLowerCase().includes(q)) ||
           (p.tags && p.tags.some((t) => t.toLowerCase().includes(q))) ||
           (p.author && p.author.name.toLowerCase().includes(q))
       );
     }
-    return posts;
+    return sortBy(posts);
   },
 
   async findPostById(idOrSlug) {

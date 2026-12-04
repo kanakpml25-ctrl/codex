@@ -266,3 +266,26 @@
     grid-template-columns: 1fr;
   }
 }
+
+@media (max-width: 640px) {
+  .editor-main-panel,
+  .editor-sidebar-panel {
+    padding: 1.25rem;
+  }
+
+  .title-input-large {
+    font-size: 1.35rem;
+  }
+
+  .editor-textarea-main,
+  .editor-preview-pane,
+  .editor-panes-box {
+    min-height: 300px;
+  }
+
+  .editor-status-bar {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.4rem;
+  }
+}

@@ -1,302 +1,162 @@
-# ⚡ DevScribe — by Kanak
+# ⚡ DevScribe — Full-Stack Engineering Blogging Platform
 
-> A modern Full-Stack Technical Publishing Platform & Personal Engineering Journal designed, architected, and built by **Kanak**.
+> A modern, responsive full-stack technical publishing platform and personal engineering journal designed and built by **Kanak** (`@kanak_codes`).
 
-Built using **Node.js**, **Express.js**, and **MongoDB (Mongoose)** REST API backend with automatic local JSON fallback, JWT authentication, NoSQL injection protection, and `bcryptjs` password hashing, paired with a semantic **HTML5**, **CSS3** (custom multi-theme engine, CSS variables, glassmorphism, responsive grid), and vanilla **JavaScript (ES6+)** frontend featuring a dedicated **Individual Blog Details Page (`blog.html`)** and native **Web Speech API** narration.
-
----
-
-## 🚀 Key Highlights & Full-Stack Architecture
-
-1. **🗄️ MongoDB Database & Secure Data Storage (`Mongoose`)**:
-   - Connected to **MongoDB** via `mongoose` (`server/config/db.js`, `server/models/User.js`, `server/models/Post.js`), with automatic seeding and graceful local JSON fallback (`server/data/`) if `MONGODB_URI` is not yet configured.
-   - Secure credential handling: `bcryptjs` password hashing, `select: false` on `passwordHash` in Mongoose schemas, JWT authentication (`Authorization: Bearer <token>`), ownership verification on edit/delete, HTTP security headers, and NoSQL injection payload sanitization (`server/middleware/securityMiddleware.js`).
-   - Modular MVC architecture (`server/routes/`, `server/controllers/`, `server/models/`, `server/middleware/`, `server/config/db.js`).
-   - Comprehensive REST APIs for **OTP Verification**, **User Registration**, **User Login**, **Create Blog**, **Retrieve All Blogs**, **Individual Blog Details**, **Update Blog**, **Delete Blog**, **Post Reactions**, and **Comments**.
-   - Dual route aliases (`/api/auth/register` & `/api/register`, `/api/auth/login` & `/api/login`, `/api/posts` & `/api/blogs`).
-   - Live health & database status endpoint at `/api/health`.
-   - Dual-mode server: Express serves both REST APIs on `/api/*` and all static frontend assets on `/*` (including `/blog/:id` & `blog.html`).
-
-2. **📄 Dedicated Individual Blog Details Page (`blog.html`)**:
-   - Opens any article from the home feed or dashboard via `blog.html?id=<story-id>`.
-   - Retrieves full blog details directly from the database (`GET /api/posts/:id`) and atomically increments read counts.
-   - Renders full Markdown body with code copy buttons, native audio narration, interactive emoji reactions, discussion comments, owner edit shortcut, and related articles.
-
-2. **🔗 Seamless Frontend-to-Backend Integration (`js/api.js`)**:
-   - Lightweight zero-dependency API bridge (`window.DevScribeAPI`) with automatic backend probing.
-   - Real-time **"🟢 Backend API Connected"** status indicator rendered in the navigation header.
-   - Seamless authentication persistence with JWT stored in `localStorage` and sent in HTTP headers.
-   - Graceful offline fallback to LocalStorage if the backend server is stopped.
-
-3. **🎧 Native Speech Synthesizer ("Listen to Story")**:
-   - Integrated with the browser's native `window.speechSynthesis` API. Readers can listen to any technical article read aloud with play and stop controls — requiring zero external speech libraries or API keys.
-
-4. **📈 Dynamic Reading Progress Bar**:
-   - A neon gradient indicator at the top of the browser that tracks reading depth and viewport scrolling in real-time.
-
-5. **🎨 3-Tier Luxury Editorial Theme Engine**:
-   - **🌑 Cosmic Obsidian** (Deep dark mode with neon emerald accents)
-   - **📜 Warm Parchment** (Editorial book & paper aesthetic)
-   - **🌌 Cyber Aurora** (Deep sapphire navy with neon indigo glow)
-   - Complete with dynamic theme persistence in `localStorage`.
-
-6. **🔍 Accessibility Font Size Engine (`A-` / `A+`)**:
-   - Readers can adjust base font sizes dynamically between 14px and 20px on the fly.
-
-7. **⚡ Multi-Reaction Matrix**:
-   - Expressive developer reactions: 🔥 Fire (Mind-blown), 💡 Insightful, 🚀 Shipped, and ☕ Relatable with real-time backend-synced counters.
-
-8. **✍️ Split-Screen Markdown Authoring Studio**:
-   - Write in markdown with live side-by-side preview, formatting toolbar, dynamic tag chips, cover image previews, word counter, and estimated audio reading duration.
+Built with **Node.js**, **Express.js**, **MongoDB (Mongoose)** *(with automatic serverless-safe local JSON fallback)*, **JWT authentication**, **`bcryptjs` password hashing**, and a clean, responsive **HTML5 / CSS3 / Vanilla ES6+ JavaScript** frontend.
 
 ---
 
-## 👩‍💻 About the Author: Kanak
+## ✨ Key Features
 
-- **Role**: Full Stack Software Engineer & Technical Writer
-- **Handle**: `@kanak_codes`
-- **GitHub**: [github.com/kanakpml25-ctrl](https://github.com/kanakpml25-ctrl)
-- **Focus Areas**: Scalable distributed systems, zero-dependency JavaScript internals, Node.js REST APIs, and modern CSS architecture.
+- **🔐 Secure JWT Authentication & 6-Digit OTP Verification**
+  - Strict email & 5-point password strength validation with live progress checklist.
+  - Two-step 6-digit OTP registration verification & custom Profile Photo (DP) upload.
+  - Server-side `bcryptjs` password hashing (`select: false` in Mongoose schema) and JWT revocation on logout (`POST /api/auth/logout`).
+- **🛡️ Protected Private Dashboard & User Profile**
+  - Route guards on both frontend (`dashboard.html`, `create-blog.html`) and backend (`GET /api/posts/my`, `GET /api/dashboard/posts`).
+  - Displays **only the logged-in user's own blogs** and personal analytics (Views, Reactions, Comments).
+  - Full **User Profile** panel & **Edit Profile** modal (`PUT /api/auth/profile`) with DP upload, handle, and bio updates, plus one-click **Logout**.
+- **📝 Full Blog CRUD + Live Markdown Studio**
+  - Create, Read, Update (`PUT`/`PATCH`), and Delete blogs with author ownership verification.
+  - Split-screen Markdown editor (`create-blog.html`) with formatting toolbar, tag chips, cover presets, and live preview.
+- **📄 Dedicated Individual Blog Details Page (`blog.html`)**
+  - Dynamic `/blog.html?id=<story-id>` (and `/blog/:id`) view with atomic view counter increment, full Markdown code blocks with one-click copy, native **Web Speech API** audio narration, emoji reactions (`🔥`, `💡`, `🚀`, `☕`), discussion comments, owner Edit/Delete actions, and related stories.
+- **🔍 Database-Backed Search, Category Filters & Sorting**
+  - Real-time search across title, excerpt, content, tags, and author; category chips (`Architecture`, `System Design`, `Modern CSS`, `Deep Dives`, `General Engineering`); and sorting (`Newest`, `Most Read`, `Top Reacted`, `Oldest`).
+- **🎨 3-Theme Editorial UI & Mobile Responsiveness**
+  - Switch seamlessly between **Obsidian** (dark), **Parchment** (light), and **Aurora** (sapphire) themes, plus dynamic reader font scaling (`A-` / `A+`) and reading progress indicator.
 
 ---
 
-## 📁 Project Directory Structure
+## 📁 Project Structure
 
 ```
 DevScribe/
+├── api/
+│   └── index.js                 # Vercel serverless Express entry point
 ├── assets/
-│   └── kanak.jpg                # 👤 Kanak's official profile photograph
+│   └── kanak.jpg                # Official author avatar
 ├── css/
-│   ├── style.css                # Global design system, 3-theme engine, progress bar, audio UI, toasts
-│   ├── home.css                 # Hero spotlight, reaction matrix, category filter chips, cards
-│   ├── auth.css                 # Author portal layout, password strength meter, glass cards
-│   ├── blog.css                 # Individual blog details page, author bar, comments & related grid
-│   ├── dashboard.css            # Analytics metric cards, stories table, action clusters
-│   └── editor.css               # Split-screen editor, toolbar, tag chip manager, preview pane
+│   ├── style.css                # Global design system, 3-theme engine, responsive navbar
+│   ├── home.css                 # Hero spotlight, search/filter controls, responsive card grid
+│   ├── blog.css                 # Individual blog details page, reactions, comments, related grid
+│   ├── auth.css                 # Split auth layout, strength meter, OTP inputs, DP picker
+│   ├── dashboard.css            # Private author banner, metrics, CRUD table, profile modal
+│   └── editor.css               # Split-screen Markdown studio & tag chip manager
 ├── js/
-│   ├── api.js                   # ⚡ Backend REST API Client & live database/server monitor
-│   ├── app.js                   # Author Kanak profile, theme engine, speech synthesizer, XSS escape
-│   ├── auth.js                  # Login/Register validation, 6-digit OTP & JWT session auth
-│   ├── blog.js                  # Individual blog details loader, reactions, comments & related stories
-│   ├── home.js                  # Live search, database feed loader, category filter chips
-│   ├── dashboard.js             # Metrics calculation, story management, delete modal (API connected)
-│   └── editor.js                # Markdown studio, tag chips, word counter, publish/draft (API connected)
+│   ├── api.js                   # Production-ready REST API client & DB status indicator
+│   ├── app.js                   # Theme engine, session verification, speech synth, XSS escape
+│   ├── auth.js                  # Login, OTP registration & redirect handling
+│   ├── home.js                  # Database blog feed, search, category filter & sort
+│   ├── blog.js                  # Individual blog details, reactions, comments & delete modal
+│   ├── dashboard.js             # Protected user-only dashboard, profile editor & logout
+│   └── editor.js                # Markdown studio (Create & Update blog posts)
 ├── server/
-│   ├── config/
-│   │   └── db.js                # MongoDB (Mongoose) connection + auto-seeding + JSON fallback
+│   ├── config/db.js             # MongoDB (Mongoose) connection + auto-seed + serverless-safe fallback
 │   ├── models/
-│   │   ├── User.js              # Mongoose User schema (bcrypt hash hidden via select:false)
+│   │   ├── User.js              # Mongoose User schema (hidden passwordHash)
 │   │   └── Post.js              # Mongoose Post schema (tags, reactions, comments, views)
 │   ├── controllers/
-│   │   ├── authController.js    # Send/verify OTP, register, login (bcrypt + JWT), and getMe
-│   │   └── postController.js    # Create, read all, read by ID, update, delete, reactions & comments
+│   │   ├── authController.js    # OTP, register, login, profile update, logout
+│   │   └── postController.js    # Full CRUD, user-scoped dashboard feed, reactions & comments
 │   ├── middleware/
-│   │   ├── authMiddleware.js    # JWT verification middleware (requireAuth & optionalAuth)
-│   │   └── securityMiddleware.js # HTTP security headers & NoSQL injection sanitizer
+│   │   ├── authMiddleware.js    # JWT verification & logout token revocation store
+│   │   └── securityMiddleware.js # Security HTTP headers & NoSQL injection sanitizer
 │   ├── routes/
 │   │   ├── authRoutes.js        # /api/auth/* routes
-│   │   └── postRoutes.js        # /api/posts/* CRUD, /react, /comments
-│   ├── data/
-│   │   ├── users.json           # Local fallback user store
-│   │   └── posts.json           # Local fallback articles store
-│   ├── test-api.js              # Automated 18-point backend & security API test suite
-│   └── server.js                # Express app entry point & static file server (port 5000)
-├── docs/
-│   ├── HTML_CSS_JS_GUIDE.md     # 📖 Comprehensive learning guide to HTML5, CSS3, and JavaScript
-│   └── DEV_ENVIRONMENT.md       # 🛠️ Development & Node.js backend setup guide
-├── index.html                   # 🏠 Home Page (Database blog feed, search, filters)
-├── blog.html                    # 📄 Individual Blog Details Page (Full reader, views, reactions, comments)
-├── login.html                   # 🔐 Author Portal Login (Kanak's credentials & backend authentication)
-├── register.html                # 📝 Community Registration (4-stage dynamic password meter + API registration)
-├── dashboard.html               # 📊 Author Command Center (Kanak's metrics, story management, delete modal)
-├── create-blog.html             # ✍️ Studio Editor (Markdown toolbar, split preview, tags, API publication)
-├── package.json                 # Node.js project manifest & scripts (start, dev, test)
-├── .env.example                 # Environment configuration template
-├── start.bat                    # 🚀 1-Click launcher: auto-detects Node.js, runs backend, opens browser
-├── serve.ps1                    # ⚡ Alternative lightweight PowerShell static server (.NET HttpListener)
-└── README.md                    # 📌 Main documentation
+│   │   └── postRoutes.js        # /api/posts/* CRUD & /my protected feed
+│   ├── data/                    # Initial seed & local JSON persistence fallback
+│   ├── test-api.js              # Automated 24-test backend, CRUD & security suite
+│   └── server.js                # Express app & static file server
+├── index.html                   # Home feed (Search, Category Filters, Sort)
+├── blog.html                    # Individual blog details view
+├── login.html                   # Author Sign In
+├── register.html                # Registration + 6-digit OTP Verification
+├── dashboard.html               # Protected User Dashboard & Profile Manager
+├── create-blog.html             # Protected Markdown Blog Studio
+├── vercel.json                  # Vercel deployment & API rewrite config
+├── render.yaml                  # Render Web Service deployment blueprint
+├── package.json                 # Dependencies & npm scripts
+├── .env.example                 # Environment variables template
+├── start.bat                    # Windows 1-click local launcher
+└── README.md                    # Documentation
 ```
 
 ---
 
-## 📡 REST API Documentation
+## 📡 REST API Reference
 
-Base URL: `http://localhost:5000/api`
+Base URL: `/api` (e.g., `http://localhost:5000/api` locally or `https://<your-domain>/api` in production)
 
-### 1. Health Check
-- **`GET /api/health`**
-  - **Response `200 OK`**:
-    ```json
-    {
-      "status": "ok",
-      "app": "DevScribe Backend",
-      "author": "Kanak",
-      "timestamp": "2026-11-13T16:45:00.000Z"
-    }
-    ```
-
-### 2. User Authentication
-- **`POST /api/auth/register`** (or alias **`POST /api/register`**)
-  - **Body**:
-    ```json
-    {
-      "name": "Jane Developer",
-      "email": "jane@example.com",
-      "password": "SecurePassword123"
-    }
-    ```
-  - **Response `201 Created`**:
-    ```json
-    {
-      "success": true,
-      "message": "User registered successfully.",
-      "token": "eyJhbGciOi...",
-      "user": {
-        "id": "user_1731518000000",
-        "name": "Jane Developer",
-        "email": "jane@example.com",
-        "role": "author"
-      }
-    }
-    ```
-
-- **`POST /api/auth/login`** (or alias **`POST /api/login`**)
-  - **Body**:
-    ```json
-    {
-      "email": "kanak@devscribe.io",
-      "password": "password123"
-    }
-    ```
-  - **Response `200 OK`**:
-    ```json
-    {
-      "success": true,
-      "message": "Login successful.",
-      "token": "eyJhbGciOi...",
-      "user": {
-        "id": "usr_kanak_001",
-        "name": "Kanak",
-        "email": "kanak@devscribe.io",
-        "role": "Lead Architect & Author"
-      }
-    }
-    ```
-
-- **`GET /api/auth/me`**
-  - **Headers**: `Authorization: Bearer <token>`
-  - **Response `200 OK`**: Current authenticated user profile.
-
-### 3. Blog Posts
-- **`POST /api/posts`** (or alias **`POST /api/blogs`**)
-  - **Headers**: `Authorization: Bearer <token>`
-  - **Body**:
-    ```json
-    {
-      "title": "Scaling Distributed Node.js Services",
-      "category": "Architecture",
-      "tags": ["NodeJS", "Microservices", "Scalability"],
-      "excerpt": "A deep dive into event loops, clustering, and Redis caching.",
-      "content": "Full markdown content goes here...",
-      "cover": "",
-      "status": "published"
-    }
-    ```
-  - **Response `201 Created`**:
-    ```json
-    {
-      "success": true,
-      "message": "Blog post published successfully.",
-      "post": {
-        "id": "post_1731518100000",
-        "title": "Scaling Distributed Node.js Services",
-        "slug": "scaling-distributed-node-js-services",
-        "readTime": 3,
-        "author": { "name": "Kanak", "handle": "@kanak_codes" },
-        "reactions": { "fire": 0, "insight": 0, "ship": 0, "relate": 0 }
-      }
-    }
-    ```
-
-- **`GET /api/posts`** (or alias **`GET /api/blogs`**)
-  - **Query Params (Optional)**: `?category=Architecture&search=redis&status=published`
-  - **Response `200 OK`**:
-    ```json
-    {
-      "success": true,
-      "count": 5,
-      "posts": [ /* array of posts */ ]
-    }
-    ```
-
-- **`GET /api/posts/:id`**
-  - **Response `200 OK`**: Single post details.
-
-- **`PUT /api/posts/:id`**
-  - **Headers**: `Authorization: Bearer <token>`
-  - **Body**: Updated post fields (`title`, `content`, `category`, `tags`, etc.).
-  - **Response `200 OK`**: Updated post object.
-
-- **`DELETE /api/posts/:id`**
-  - **Headers**: `Authorization: Bearer <token>`
-  - **Response `200 OK`**: `{ "success": true, "message": "Blog post deleted successfully." }`
-
-- **`POST /api/posts/:id/react`**
-  - **Body**: `{ "type": "fire" }` (Valid types: `fire`, `insight`, `ship`, `relate`)
-  - **Response `200 OK`**: Updated post reactions.
-
-- **`POST /api/posts/:id/comments`**
-  - **Body**: `{ "author": "Alex", "text": "Brilliant architecture breakdown!" }`
-  - **Response `201 Created`**: Updated post with new comment.
+| Method | Endpoint | Access | Description |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/api/health` | Public | Server & active database (`mongodb` / fallback) status |
+| `POST` | `/api/auth/send-otp` | Public | Validate email/password and dispatch 6-digit OTP |
+| `POST` | `/api/auth/verify-otp` | Public | Verify OTP, hash password, create user & return JWT |
+| `POST` | `/api/auth/register` | Public | Direct registration endpoint |
+| `POST` | `/api/auth/login` | Public | Authenticate credentials and issue JWT |
+| `GET` | `/api/auth/me` | **Private (JWT)** | Validate session & fetch current user profile |
+| `PUT` | `/api/auth/profile` | **Private (JWT)** | Update logged-in user's name, handle, bio & DP |
+| `POST` | `/api/auth/logout` | Public / JWT | Revoke active JWT token on server |
+| `GET` | `/api/posts` | Public | Retrieve all blogs (`?status=&category=&search=&sort=`) |
+| `GET` | `/api/posts/my` | **Private (JWT)** | Retrieve **only** logged-in user's blogs & analytics |
+| `GET` | `/api/dashboard/posts` | **Private (JWT)** | Alias for `/api/posts/my` |
+| `GET` | `/api/posts/:id` | Public | Get individual blog details & increment view count |
+| `POST` | `/api/posts` | **Private (JWT)** | Create a new blog post |
+| `PUT` / `PATCH` | `/api/posts/:id` | **Private (JWT)** | Update an existing blog post (owner verified) |
+| `DELETE` | `/api/posts/:id` | **Private (JWT)** | Delete a blog post (owner verified) |
+| `POST` | `/api/posts/:id/react` | Public | Increment `fire`, `insight`, `shipped`, or `relatable` |
+| `POST` | `/api/posts/:id/comments` | Public | Add a discussion comment |
 
 ---
 
-## 🛠️ How to Run Locally
+## 🛠️ Local Development Setup
 
-### 1. 1-Click Launcher (Easiest)
-Simply double-click **`start.bat`**.
-- It auto-detects Node.js on your computer (including user `AppData` paths).
-- Launches the Express backend server on `http://localhost:5000`.
-- Automatically opens your default web browser to the application.
-
-### 2. Connect MongoDB (Atlas or Local)
-Open `.env` (copy from `.env.example` if missing) and add your MongoDB connection string:
+### 1. Environment Variables
+Create a `.env` file in the root directory based on `.env.example`:
 ```env
+PORT=5000
+JWT_SECRET=your_super_secret_jwt_key
+NODE_ENV=development
 MONGODB_URI=mongodb+srv://<username>:<password>@cluster0.xxxxx.mongodb.net/devscribe?retryWrites=true&w=majority
 ```
-*(If `MONGODB_URI` is left blank, DevScribe automatically falls back to local JSON persistence in `server/data/` so you can still run and test everything offline!)*
+*(If `MONGODB_URI` is left blank locally, DevScribe automatically falls back to local JSON persistence so you can still develop and run tests offline.)*
 
-### 3. Run via npm / Node.js
-Open PowerShell or Terminal in the project root:
-```powershell
-# 1. Install dependencies (if not already installed)
+### 2. Install & Start
+```bash
 npm install
-
-# 2. Start the Express server
 npm start
 ```
-The server will start at:
-- **Web App**: `http://localhost:5000`
-- **Individual Blog Page**: `http://localhost:5000/blog.html?id=story-1`
-- **REST APIs**: `http://localhost:5000/api`
-- **Health Check**: `http://localhost:5000/api/health`
+Open `http://localhost:5000` in your browser (or double-click `start.bat` on Windows).
 
-### 4. Run Automated Backend & Security Tests
-Run the built-in 18-point API test suite to verify database persistence, authentication security, blog retrieval, individual blog view, and CRUD endpoints:
-```powershell
+### 3. Run Automated Tests
+```bash
 npm test
 ```
+Runs the 24-test integration suite covering OTP auth, JWT protection, private user-only dashboard isolation, full CRUD, search/category filters, NoSQL injection prevention, and logout token revocation.
+
+---
+
+## ☁️ Deploying to Production (Vercel / Render)
+
+### Option A: Deploy on Render (Full Persistent Node.js Server)
+1. Push your repository to GitHub (`DevScribe/`).
+2. Go to [Render Dashboard](https://dashboard.render.com/) -> **New +** -> **Web Service** -> Connect your GitHub repo.
+3. Set **Root Directory** to `DevScribe`, **Build Command** to `npm install`, and **Start Command** to `npm start`.
+4. Add environment variables `MONGODB_URI` (your MongoDB Atlas URI) and `JWT_SECRET`, then click **Create Web Service**.
+
+### Option B: Deploy on Vercel (Serverless Express + Static Frontend)
+1. Go to [Vercel](https://vercel.com/new) -> Import your GitHub repository.
+2. Set **Root Directory** to `DevScribe` (`vercel.json` and `api/index.js` are already pre-configured).
+3. Add `MONGODB_URI` and `JWT_SECRET` under **Environment Variables**, then click **Deploy**.
 
 ---
 
 ## 🔑 Demo Author Credentials
-
-To sign in as Kanak in the Author Portal:
 - **Email**: `kanak@devscribe.io`
 - **Password**: `password123`
-*(Or click the **"⚡ Click to Fill Kanak's Author Credentials"** button on the login screen).*
 
 ---
 
-## 📜 License & Attribution
-Designed, developed, and maintained by **Kanak**. Built for the CodeX engineering challenge. All rights reserved &copy; 2026.
+## 📜 Attribution
+Designed, architected, and developed by **Kanak** (`@kanak_codes`).

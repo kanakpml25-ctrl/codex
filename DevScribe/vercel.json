@@ -1,0 +1,8 @@
+{
+  "version": 2,
+  "rewrites": [
+    { "source": "/api/(.*)", "destination": "/api/index.js" },
+    { "source": "/blog/:id", "destination": "/blog.html" },
+    { "source": "/blogs/:id", "destination": "/blog.html" }
+  ]
+}

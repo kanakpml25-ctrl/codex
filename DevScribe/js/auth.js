@@ -400,6 +400,7 @@ function setupOtpInputs() {
           .filter(Boolean)
           .map((p) => p[0].toUpperCase())
           .slice(0, 2)
+          .join("");
         const svgRaw = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100" height="100"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#059669"/><stop offset="100%" stop-color="#10b981"/></linearGradient></defs><rect width="100" height="100" rx="50" fill="url(#g)"/><text x="50" y="58" font-family="sans-serif" font-size="38" font-weight="700" fill="#ffffff" text-anchor="middle" dominant-baseline="middle">${initials || "DS"}</text></svg>`;
         const defaultAvatar = `data:image/svg+xml;utf8,${encodeURIComponent(svgRaw)}`;
 
@@ -525,6 +526,15 @@ function startResendTimer(seconds) {
 // ============================================================================
 // 6. User Login (Strict Email & Password, Connected to POST /api/auth/login)
 // ============================================================================
+function getPostLoginTarget() {
+  const params = new URLSearchParams(window.location.search);
+  const redir = params.get("redirect");
+  if (redir && (redir === "dashboard.html" || redir === "create-blog.html" || redir === "index.html")) {
+    return redir;
+  }
+  return "dashboard.html";
+}
+
 function setupLoginForm() {
   const form = document.getElementById("login-form");
   if (!form) return;
@@ -560,7 +570,7 @@ function setupLoginForm() {
         Storage.saveUser(result.user);
         showToast(`Welcome back, ${result.user.name}!`, "success");
         setTimeout(() => {
-          window.location.href = "dashboard.html";
+          window.location.href = getPostLoginTarget();
         }, 750);
         return;
       }
@@ -574,14 +584,14 @@ function setupLoginForm() {
         if (localUser && localUser.email.toLowerCase() === email.toLowerCase()) {
           showToast(`Welcome back, ${localUser.name}! (Signed in via Local Session)`, "info");
           setTimeout(() => {
-            window.location.href = "dashboard.html";
+            window.location.href = getPostLoginTarget();
           }, 750);
           return;
         } else if (email.toLowerCase() === "kanak@devscribe.io" && pwd === "password123") {
           Storage.saveUser(KANAK_USER);
           showToast(`Welcome back, Kanak! (Demo Author Mode)`, "success");
           setTimeout(() => {
-            window.location.href = "dashboard.html";
+            window.location.href = getPostLoginTarget();
           }, 750);
           return;
         } else {

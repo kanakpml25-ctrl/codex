@@ -7,7 +7,7 @@
 // 1. Author Identity & Verified Seed Stories (by Kanak)
 // ============================================================================
 const KANAK_USER = {
-  id: "kanak-author",
+  id: "user-kanak",
   name: "Kanak",
   handle: "@kanak_codes",
   email: "kanak@devscribe.io",
@@ -302,12 +302,39 @@ const Storage = {
 };
 
 // Global sign out function
-window.logoutUser = function () {
+window.logoutUser = async function () {
+  if (typeof Api !== "undefined" && Api.logout) {
+    await Api.logout();
+  }
   Storage.clearUser();
-  showToast("You have been signed out.", "info");
+  showToast("You have been signed out securely.", "info");
   setTimeout(() => {
     window.location.href = "login.html";
   }, 400);
+};
+
+// Verify active JWT session with backend when online
+Storage.verifySession = async function () {
+  const localUser = Storage.getUser();
+  if (!localUser) return null;
+
+  if (typeof Api === "undefined" || !Api.getToken()) {
+    return localUser;
+  }
+
+  try {
+    const res = await Api.getMe();
+    if (res && res.user) {
+      Storage.saveUser(res.user);
+      return res.user;
+    }
+  } catch (err) {
+    if (err.status === 401) {
+      Storage.clearUser();
+      return null;
+    }
+  }
+  return localUser;
 };
 
 // ============================================================================
@@ -377,7 +404,14 @@ function updateNavbarAuth() {
       userPill.innerHTML = "";
       const capsule = document.createElement("div");
       capsule.className = "user-capsule";
-      capsule.title = `Logged in as ${displayName}`;
+      capsule.title = `Signed in as ${displayName} — Click to view Profile & Dashboard`;
+
+      const profileLink = document.createElement("a");
+      profileLink.href = "dashboard.html#profile";
+      profileLink.style.display = "inline-flex";
+      profileLink.style.alignItems = "center";
+      profileLink.style.gap = "0.5rem";
+      profileLink.style.color = "inherit";
 
       const avatarImg = document.createElement("img");
       avatarImg.className = "user-capsule-avatar";
@@ -392,10 +426,13 @@ function updateNavbarAuth() {
       nameSpan.className = "user-capsule-name";
       nameSpan.textContent = displayName.split(" ")[0];
 
+      profileLink.appendChild(avatarImg);
+      profileLink.appendChild(nameSpan);
+
       const logoutBtn = document.createElement("button");
       logoutBtn.type = "button";
       logoutBtn.className = "user-capsule-logout";
-      logoutBtn.title = "Sign Out";
+      logoutBtn.title = "Logout";
       logoutBtn.onclick = logoutUser;
       logoutBtn.innerHTML = `
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
@@ -405,8 +442,7 @@ function updateNavbarAuth() {
         </svg>
       `;
 
-      capsule.appendChild(avatarImg);
-      capsule.appendChild(nameSpan);
+      capsule.appendChild(profileLink);
       capsule.appendChild(logoutBtn);
       userPill.appendChild(capsule);
     }

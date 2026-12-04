@@ -25,7 +25,7 @@
 
 /* Left Portal Banner */
 .auth-banner {
-  background: linear-gradient(145deg, #121826 0%, #1a233a 100%);
+  background: linear-gradient(145deg, var(--bg-surface) 0%, var(--bg-secondary) 100%);
   border-right: 1px solid var(--border-color);
   padding: 3rem 2.5rem;
   display: flex;
@@ -400,4 +400,25 @@
   color: var(--text-muted);
   text-decoration: none;
   cursor: not-allowed;
+}
+
+@media (max-width: 520px) {
+  .pwd-requirements-list {
+    grid-template-columns: 1fr;
+  }
+
+  .otp-inputs-grid {
+    gap: 0.35rem;
+  }
+
+  .otp-digit-box {
+    width: 40px;
+    height: 48px;
+    font-size: 1.25rem;
+  }
+
+  .avatar-picker-container {
+    flex-direction: column;
+    align-items: flex-start;
+  }
 }

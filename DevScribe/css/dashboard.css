@@ -65,6 +65,47 @@
   line-height: 1.55;
 }
 
+.profile-meta-pills {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin-bottom: 0.55rem;
+  font-size: 0.88rem;
+}
+
+.profile-meta-pills .handle {
+  margin-bottom: 0;
+}
+
+.profile-sep {
+  color: var(--text-muted);
+}
+
+.profile-email,
+.profile-joined {
+  color: var(--text-muted);
+  font-size: 0.84rem;
+  font-weight: 500;
+}
+
+.dash-banner-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.dash-logout-btn {
+  color: var(--color-danger);
+  border-color: rgba(239, 68, 68, 0.3);
+}
+
+.dash-logout-btn:hover {
+  border-color: var(--color-danger);
+  color: var(--color-danger);
+}
+
 /* 4-Stat Metric Cards Grid */
 .metrics-row {
   display: grid;
@@ -136,6 +177,25 @@
   padding: 0.35rem;
   border-radius: var(--radius-md);
   border: 1px solid var(--border-color);
+  flex-wrap: wrap;
+}
+
+.dash-filter-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  margin-bottom: 1.25rem;
+  flex-wrap: wrap;
+}
+
+.dash-search-input {
+  flex: 1;
+  min-width: 240px;
+}
+
+.dash-cat-select {
+  width: auto;
+  min-width: 190px;
 }
 
 .dash-tab-btn {

@@ -71,11 +71,21 @@
               <circle cx="11" cy="11" r="8"></circle>
               <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
             </svg>
-            <input type="text" id="search-input" class="search-input-box" placeholder="Search architecture, system design, or code..." />
+            <input type="text" id="search-input" class="search-input-box" placeholder="Search architecture, system design, tags, or author..." />
+            <button type="button" id="clear-search-btn" class="search-clear-btn" title="Clear search" style="display: none;">&times;</button>
           </div>
 
-          <div id="feed-db-status" style="font-size: 0.85rem; color: var(--text-muted); font-weight: 600;">
-            Curated by Kanak &bull; Loading from database...
+          <div class="controls-right-cluster">
+            <select id="sort-select" class="sort-select-pill" aria-label="Sort articles">
+              <option value="newest">Newest First</option>
+              <option value="views">Most Read</option>
+              <option value="reactions">Top Reacted</option>
+              <option value="oldest">Oldest First</option>
+            </select>
+
+            <div id="feed-db-status" style="font-size: 0.85rem; color: var(--text-muted); font-weight: 600;">
+              Curated by Kanak &bull; Loading from database...
+            </div>
           </div>
         </div>
 
@@ -86,7 +96,11 @@
           <button class="filter-chip-btn" data-category="System Design">System Design</button>
           <button class="filter-chip-btn" data-category="Modern CSS">Modern CSS</button>
           <button class="filter-chip-btn" data-category="Deep Dives">Deep Dives</button>
+          <button class="filter-chip-btn" data-category="General Engineering">General Engineering</button>
         </div>
+
+        <!-- Active Filter Summary -->
+        <div id="active-filter-bar" class="active-filter-bar" style="display: none;"></div>
       </section>
 
       <!-- Stories Grid -->

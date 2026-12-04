@@ -151,7 +151,8 @@ function renderBlogDetail(story) {
         <div class="blog-actions-right">
           ${
             isOwner
-              ? `<a href="create-blog.html?id=${encodeURIComponent(story.id)}" class="btn btn-secondary btn-sm">✏️ Edit Story</a>`
+              ? `<a href="create-blog.html?id=${encodeURIComponent(story.id)}" class="btn btn-secondary btn-sm">✏️ Edit Story</a>
+                 <button type="button" class="btn btn-secondary btn-sm" style="color: var(--color-danger); border-color: rgba(239,68,68,0.35);" onclick="openBlogDeleteModal()">🗑️ Delete</button>`
               : ""
           }
           <button type="button" class="btn btn-secondary btn-sm" onclick="copyCurrentArticleLink()">
@@ -370,6 +371,53 @@ function copyCurrentArticleLink() {
     .catch(() => showToast("Share URL: " + url, "info"));
 }
 
+function openBlogDeleteModal() {
+  if (!currentStory) return;
+  const modal = document.getElementById("blog-delete-modal");
+  const titleEl = document.getElementById("blog-delete-title");
+  if (titleEl) titleEl.textContent = `"${currentStory.title}"`;
+  if (modal) modal.classList.add("active");
+}
+
+function closeBlogDeleteModal() {
+  const modal = document.getElementById("blog-delete-modal");
+  if (modal) modal.classList.remove("active");
+}
+
+async function confirmBlogDelete() {
+  if (!currentStory) return;
+  const btn = document.getElementById("confirm-blog-delete-btn");
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = "Deleting...";
+  }
+
+  try {
+    await Api.deletePost(currentStory.id);
+    showToast("Article deleted from database!", "info");
+  } catch (err) {
+    if (!err.isOffline) {
+      showToast(err.message || "Permission denied while deleting story.", "error");
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = "Delete Forever";
+      }
+      closeBlogDeleteModal();
+      return;
+    }
+    showToast("Article deleted locally (Offline Mode).", "info");
+  }
+
+  Storage.deleteStory(currentStory.id);
+  closeBlogDeleteModal();
+  setTimeout(() => {
+    window.location.href = "index.html";
+  }, 650);
+}
+
 window.handleDetailReaction = handleDetailReaction;
 window.handleDetailCommentSubmit = handleDetailCommentSubmit;
 window.copyCurrentArticleLink = copyCurrentArticleLink;
+window.openBlogDeleteModal = openBlogDeleteModal;
+window.closeBlogDeleteModal = closeBlogDeleteModal;
+window.confirmBlogDelete = confirmBlogDelete;

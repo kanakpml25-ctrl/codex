@@ -84,8 +84,8 @@ const createPost = async (req, res) => {
  */
 const getPosts = async (req, res) => {
   try {
-    const { category, search, status } = req.query;
-    const posts = await db.getPosts({ status, category, search });
+    const { category, search, status, sort } = req.query;
+    const posts = await db.getPosts({ status, category, search, sort });
     const dbInfo = db.getStatus();
 
     return res.status(200).json({
@@ -99,6 +99,61 @@ const getPosts = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: 'Failed to retrieve blog posts from database.'
+    });
+  }
+};
+
+/**
+ * @route   GET /api/posts/my (and GET /api/dashboard/posts)
+ * @desc    Retrieve ONLY the logged-in user's blog posts & personal analytics
+ * @access  Private (JWT Required)
+ */
+const getMyPosts = async (req, res) => {
+  try {
+    const { category, search, status, sort } = req.query;
+    const posts = await db.getPosts({
+      authorId: req.user.id,
+      status,
+      category,
+      search,
+      sort
+    });
+    const dbInfo = db.getStatus();
+
+    const analytics = posts.reduce(
+      (acc, p) => {
+        const rx = p.reactions || {};
+        acc.totalStories += 1;
+        if (p.status === 'published') acc.publishedCount += 1;
+        else acc.draftCount += 1;
+        acc.totalViews += p.views || 0;
+        acc.totalReactions +=
+          (rx.fire || 0) + (rx.insight || 0) + (rx.shipped || 0) + (rx.relatable || 0);
+        acc.totalComments += Array.isArray(p.comments) ? p.comments.length : 0;
+        return acc;
+      },
+      {
+        totalStories: 0,
+        publishedCount: 0,
+        draftCount: 0,
+        totalViews: 0,
+        totalReactions: 0,
+        totalComments: 0
+      }
+    );
+
+    return res.status(200).json({
+      success: true,
+      provider: dbInfo.provider,
+      count: posts.length,
+      analytics,
+      posts
+    });
+  } catch (err) {
+    console.error('Get My Posts Error:', err);
+    return res.status(500).json({
+      success: false,
+      message: 'Failed to retrieve your dashboard stories.'
     });
   }
 };
@@ -318,6 +373,7 @@ const addComment = async (req, res) => {
 module.exports = {
   createPost,
   getPosts,
+  getMyPosts,
   getPostById,
   updatePost,
   deletePost,

@@ -1,6 +1,7 @@
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const db = require('../config/db');
+const { revokeToken } = require('../middleware/authMiddleware');
 
 const JWT_SECRET = process.env.JWT_SECRET || 'devscribe_kanak_super_secret_jwt_key_2026_secure';
 
@@ -404,10 +405,91 @@ const getMe = (req, res) => {
   });
 };
 
+/**
+ * @route   PUT /api/auth/profile
+ * @desc    Update logged-in user's profile details (name, handle, bio, avatar)
+ * @access  Private
+ */
+const updateProfile = async (req, res) => {
+  try {
+    const { name, handle, bio, avatar } = req.body;
+    const updates = {};
+
+    if (name !== undefined) {
+      const cleanName = String(name).trim();
+      if (cleanName.length < 2) {
+        return res.status(400).json({
+          success: false,
+          message: 'Full Name must be at least 2 characters long.'
+        });
+      }
+      updates.name = cleanName.slice(0, 100);
+    }
+
+    if (handle !== undefined) {
+      const rawHandle = String(handle).trim().replace(/^@+/, '').replace(/[^a-zA-Z0-9_]/g, '_');
+      if (rawHandle.length < 2) {
+        return res.status(400).json({
+          success: false,
+          message: 'Handle must contain at least 2 characters.'
+        });
+      }
+      updates.handle = '@' + rawHandle.toLowerCase();
+    }
+
+    if (bio !== undefined) {
+      updates.bio = String(bio).trim().slice(0, 500) || 'Author on DevScribe.';
+    }
+
+    if (avatar !== undefined && String(avatar).trim()) {
+      updates.avatar = String(avatar).trim();
+    }
+
+    const updatedUser = await db.updateUser(req.user.id, updates);
+    if (!updatedUser) {
+      return res.status(404).json({
+        success: false,
+        message: 'User account not found.'
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: 'Profile updated successfully!',
+      user: updatedUser
+    });
+  } catch (err) {
+    console.error('Update Profile Error:', err);
+    return res.status(500).json({
+      success: false,
+      message: 'Failed to update profile.'
+    });
+  }
+};
+
+/**
+ * @route   POST /api/auth/logout
+ * @desc    Invalidate current JWT session token on server
+ * @access  Public / Private
+ */
+const logout = (req, res) => {
+  const authHeader = req.headers.authorization;
+  if (authHeader && authHeader.startsWith('Bearer ')) {
+    const token = authHeader.split(' ')[1];
+    revokeToken(token);
+  }
+  return res.status(200).json({
+    success: true,
+    message: 'Signed out successfully. Session terminated.'
+  });
+};
+
 module.exports = {
   sendOtp,
   verifyOtp,
   register,
   login,
-  getMe
+  getMe,
+  updateProfile,
+  logout
 };

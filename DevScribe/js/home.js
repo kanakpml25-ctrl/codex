@@ -5,7 +5,9 @@
 
 let activeCategory = "All";
 let searchFilter = "";
+let activeSort = "newest";
 let currentOpenStoryId = null;
+let searchDebounceTimer = null;
 
 document.addEventListener("DOMContentLoaded", async () => {
   const urlParams = new URLSearchParams(window.location.search);
@@ -20,10 +22,21 @@ document.addEventListener("DOMContentLoaded", async () => {
     searchFilter = initialSearch;
     const searchBox = document.getElementById("search-input");
     if (searchBox) searchBox.value = initialSearch;
+    const clearBtn = document.getElementById("clear-search-btn");
+    if (clearBtn) clearBtn.style.display = "inline-flex";
+  }
+
+  const initialCategory = urlParams.get("category");
+  if (initialCategory) {
+    activeCategory = initialCategory;
+    document.querySelectorAll(".filter-chip-btn").forEach((c) => {
+      c.classList.toggle("active", c.getAttribute("data-category").toLowerCase() === activeCategory.toLowerCase());
+    });
   }
 
   setupFilterChips();
   setupLiveSearch();
+  setupSortSelector();
   setupModalBackdrop();
   await loadAndRenderFeed();
 });
@@ -41,54 +54,122 @@ async function loadAndRenderFeed() {
   }
 
   let loadedFromApi = false;
+  let fetchedPosts = [];
   try {
-    // Retrieve all blogs from Express + MongoDB REST API
-    const apiPosts = await Api.getPosts();
+    // Retrieve blogs directly from Express + MongoDB REST API with query params
+    const queryParams = { status: "published", sort: activeSort };
+    if (activeCategory && activeCategory !== "All") {
+      queryParams.category = activeCategory;
+    }
+    if (searchFilter.trim()) {
+      queryParams.search = searchFilter.trim();
+    }
+
+    const apiPosts = await Api.getPosts(queryParams);
     if (Array.isArray(apiPosts)) {
-      Storage.saveStories(apiPosts);
+      fetchedPosts = apiPosts;
       loadedFromApi = true;
+      // Keep full cache refreshed when viewing unfiltered feed
+      if (activeCategory === "All" && !searchFilter.trim()) {
+        const allApi = await Api.getPosts().catch(() => apiPosts);
+        if (Array.isArray(allApi) && allApi.length > 0) {
+          Storage.saveStories(allApi);
+        }
+      }
     }
   } catch (err) {
     console.warn("Using offline cached stories:", err.message);
   }
 
+  if (!loadedFromApi) {
+    fetchedPosts = filterStoriesLocally(Storage.getStories());
+  }
+
+  // Spotlight uses top published story from cache or fetched list
+  const allCachedPublished = Storage.getStories().filter((s) => s.status === "published");
+  renderHeroSpotlight(allCachedPublished[0] || fetchedPosts[0]);
+
   if (statusEl) {
-    const publishedCount = Storage.getStories().filter((s) => s.status === "published").length;
+    const dbLabel = API_CONFIG.databaseProvider === "mongodb" ? "MongoDB" : "Express DB";
     if (loadedFromApi) {
-      const dbLabel = API_CONFIG.databaseProvider === "mongodb" ? "MongoDB" : "Express DB";
-      statusEl.innerHTML = `Curated by Kanak &bull; <span style="color: var(--accent-primary);">${publishedCount} Stories from ${dbLabel}</span>`;
+      statusEl.innerHTML = `Curated by Kanak &bull; <span style="color: var(--accent-primary);">${fetchedPosts.length} Stories from ${dbLabel}</span>`;
     } else {
-      statusEl.textContent = `Curated by Kanak • ${publishedCount} Stories (Offline Cache)`;
+      statusEl.textContent = `Curated by Kanak • ${fetchedPosts.length} Stories (Offline Cache)`;
     }
   }
 
-  renderHomeFeed();
+  renderActiveFilterBanner(fetchedPosts.length);
+  renderCardsGrid(fetchedPosts);
 }
 
-function renderHomeFeed() {
-  const allStories = Storage.getStories();
-  const published = allStories.filter((s) => s.status === "published");
-
-  renderHeroSpotlight(published[0]);
-
-  let filtered = published;
+function filterStoriesLocally(allStories) {
+  let filtered = allStories.filter((s) => s.status === "published");
 
   if (activeCategory !== "All") {
     filtered = filtered.filter(
-      (s) => s.category.toLowerCase() === activeCategory.toLowerCase()
+      (s) => (s.category || "").toLowerCase() === activeCategory.toLowerCase()
     );
   }
 
   if (searchFilter.trim() !== "") {
-    const q = searchFilter.toLowerCase();
+    const q = searchFilter.trim().toLowerCase();
     filtered = filtered.filter(
       (s) =>
         s.title.toLowerCase().includes(q) ||
-        s.excerpt.toLowerCase().includes(q) ||
-        (s.tags && s.tags.some((t) => t.toLowerCase().includes(q)))
+        (s.excerpt && s.excerpt.toLowerCase().includes(q)) ||
+        (s.content && s.content.toLowerCase().includes(q)) ||
+        (s.tags && s.tags.some((t) => t.toLowerCase().includes(q))) ||
+        (s.author && s.author.name && s.author.name.toLowerCase().includes(q))
     );
   }
 
+  if (activeSort === "views") {
+    filtered.sort((a, b) => (b.views || 0) - (a.views || 0));
+  } else if (activeSort === "reactions") {
+    const sumRx = (p) => {
+      const rx = p.reactions || {};
+      return (rx.fire || 0) + (rx.insight || 0) + (rx.shipped || 0) + (rx.relatable || 0);
+    };
+    filtered.sort((a, b) => sumRx(b) - sumRx(a));
+  } else if (activeSort === "oldest") {
+    filtered.sort((a, b) => new Date(a.createdAt || 0) - new Date(b.createdAt || 0));
+  } else {
+    filtered.sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
+  }
+
+  return filtered;
+}
+
+function renderActiveFilterBanner(count) {
+  const bar = document.getElementById("active-filter-bar");
+  if (!bar) return;
+
+  const hasFilter = activeCategory !== "All" || searchFilter.trim() !== "";
+  if (!hasFilter) {
+    bar.style.display = "none";
+    return;
+  }
+
+  const parts = [];
+  if (activeCategory !== "All") {
+    parts.push(`Category: <strong>${escapeHtml(activeCategory)}</strong>`);
+  }
+  if (searchFilter.trim() !== "") {
+    parts.push(`Search: <strong>"${escapeHtml(searchFilter.trim())}"</strong>`);
+  }
+
+  bar.style.display = "flex";
+  bar.innerHTML = `
+    <span>Found <strong>${count}</strong> article${count === 1 ? "" : "s"} (${parts.join(" &bull; ")})</span>
+    <button type="button" class="btn btn-secondary btn-sm" onclick="resetFilters()">Clear All Filters</button>
+  `;
+}
+
+function renderHomeFeed() {
+  const filtered = filterStoriesLocally(Storage.getStories());
+  const allPublished = Storage.getStories().filter((s) => s.status === "published");
+  renderHeroSpotlight(allPublished[0] || filtered[0]);
+  renderActiveFilterBanner(filtered.length);
   renderCardsGrid(filtered);
 }
 
@@ -326,31 +407,61 @@ function setupFilterChips() {
       document.querySelectorAll(".filter-chip-btn").forEach((c) => c.classList.remove("active"));
       chip.classList.add("active");
       activeCategory = chip.getAttribute("data-category");
-      renderHomeFeed();
+      await loadAndRenderFeed();
     });
   });
 }
 
 function setupLiveSearch() {
   const input = document.getElementById("search-input");
+  const clearBtn = document.getElementById("clear-search-btn");
   if (!input) return;
 
   input.addEventListener("input", (e) => {
     searchFilter = e.target.value;
-    renderHomeFeed();
+    if (clearBtn) {
+      clearBtn.style.display = searchFilter.trim() ? "inline-flex" : "none";
+    }
+    clearTimeout(searchDebounceTimer);
+    searchDebounceTimer = setTimeout(() => {
+      loadAndRenderFeed();
+    }, 260);
+  });
+
+  if (clearBtn) {
+    clearBtn.addEventListener("click", () => {
+      input.value = "";
+      searchFilter = "";
+      clearBtn.style.display = "none";
+      loadAndRenderFeed();
+    });
+  }
+}
+
+function setupSortSelector() {
+  const select = document.getElementById("sort-select");
+  if (!select) return;
+  select.addEventListener("change", () => {
+    activeSort = select.value;
+    loadAndRenderFeed();
   });
 }
 
 function resetFilters() {
   activeCategory = "All";
   searchFilter = "";
+  activeSort = "newest";
   const input = document.getElementById("search-input");
+  const clearBtn = document.getElementById("clear-search-btn");
+  const sortSelect = document.getElementById("sort-select");
   if (input) input.value = "";
+  if (clearBtn) clearBtn.style.display = "none";
+  if (sortSelect) sortSelect.value = "newest";
   document.querySelectorAll(".filter-chip-btn").forEach((c) => {
     if (c.getAttribute("data-category") === "All") c.classList.add("active");
     else c.classList.remove("active");
   });
-  renderHomeFeed();
+  loadAndRenderFeed();
 }
 
 function openStoryReader(storyId) {
@@ -374,9 +485,9 @@ function openStoryReader(storyId) {
         <h1 class="reader-title-large">${story.title}</h1>
         <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1rem;">
           <div class="author-chip">
-            <img src="${story.author?.avatar || 'assets/kanak.jpg'}" alt="Kanak" class="author-avatar-small" onerror="this.src='kanak.jpg'; this.onerror=null;" />
+            <img src="${story.author?.avatar || 'assets/kanak.jpg'}" alt="${escapeHtml(story.author?.name || 'Kanak')}" class="author-avatar-small" onerror="this.src='assets/kanak.jpg'; this.onerror=null;" />
             <div>
-              <div class="author-name-text">${story.author?.name || 'Kanak'}</div>
+              <div class="author-name-text">${escapeHtml(story.author?.name || 'Kanak')}</div>
               <div style="font-size: 0.78rem; color: var(--text-muted);">${formatDate(story.createdAt)} &bull; ${story.readTime || '4 min read'}</div>
             </div>
           </div>

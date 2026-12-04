@@ -189,7 +189,7 @@
 
 .search-input-box {
   width: 100%;
-  padding: 0.8rem 1rem 0.8rem 2.85rem;
+  padding: 0.8rem 2.4rem 0.8rem 2.85rem;
   background-color: var(--bg-secondary);
   border: 1px solid var(--border-color);
   border-radius: var(--radius-full);
@@ -197,6 +197,68 @@
   outline: none;
   font-size: 0.95rem;
   transition: var(--transition-smooth);
+}
+
+.search-clear-btn {
+  position: absolute;
+  right: 0.85rem;
+  top: 50%;
+  transform: translateY(-50%);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  color: var(--text-secondary);
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  font-size: 1rem;
+  line-height: 1;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.search-clear-btn:hover {
+  color: var(--text-main);
+  border-color: var(--accent-primary);
+}
+
+.controls-right-cluster {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.sort-select-pill {
+  background-color: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  color: var(--text-main);
+  padding: 0.5rem 0.9rem;
+  border-radius: var(--radius-full);
+  font-size: 0.85rem;
+  font-weight: 600;
+  outline: none;
+  cursor: pointer;
+}
+
+.sort-select-pill:focus {
+  border-color: var(--accent-primary);
+}
+
+.active-filter-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  padding: 0.75rem 1.15rem;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  margin-bottom: 1.75rem;
+  font-size: 0.88rem;
+  color: var(--text-secondary);
 }
 
 .search-input-box:focus {
@@ -242,7 +304,7 @@
 /* --- 3. Responsive Blog Cards Grid --- */
 .stories-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
   gap: 2rem;
   margin-bottom: 4rem;
 }
@@ -491,13 +553,44 @@
 @media (max-width: 960px) {
   .hero-grid {
     grid-template-columns: 1fr;
+    gap: 2rem;
   }
 
   .hero-headline {
-    font-size: 2.2rem;
+    font-size: 2.15rem;
   }
 
   .stories-grid {
     grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .hero-spotlight {
+    padding: 1.65rem 1.25rem;
+    margin-bottom: 2.25rem;
+  }
+
+  .hero-headline {
+    font-size: 1.7rem;
+  }
+
+  .hero-description {
+    font-size: 0.98rem;
+  }
+
+  .hero-avatar-frame {
+    width: 108px;
+    height: 108px;
+  }
+
+  .search-field-wrapper {
+    max-width: 100%;
+    min-width: 100%;
+  }
+
+  .controls-right-cluster {
+    width: 100%;
+    justify-content: space-between;
   }
 }

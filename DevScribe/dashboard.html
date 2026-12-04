@@ -7,6 +7,12 @@
   <title>Author Command Center &bull; DevScribe by Kanak</title>
   <link rel="stylesheet" href="css/style.css" />
   <link rel="stylesheet" href="css/dashboard.css" />
+  <script>
+    // Immediate Private Route Guard before page paints
+    if (!localStorage.getItem("devscribe_user")) {
+      window.location.replace("login.html?redirect=dashboard.html");
+    }
+  </script>
 </head>
 <body>
 
@@ -47,24 +53,36 @@
     <div class="container">
 
       <!-- Author Profile Banner -->
-      <section class="dashboard-author-banner" aria-label="Author Profile">
+      <section id="profile" class="dashboard-author-banner" aria-label="User Profile">
         <div class="author-identity-group">
           <div class="dashboard-photo-ring">
-            <img id="dash-avatar-img" src="assets/kanak.jpg" alt="Kanak" class="dashboard-photo-img" onerror="this.src='assets/kanak.jpg'; this.onerror=null;" />
+            <img id="dash-avatar-img" src="assets/kanak.jpg" alt="Profile Photo" class="dashboard-photo-img" onerror="this.src='assets/kanak.jpg'; this.onerror=null;" />
           </div>
           <div class="author-identity-text">
-            <h1 id="dash-author-name">Kanak <span class="badge badge-emerald">Verified Lead Author</span></h1>
-            <div id="dash-author-handle" class="handle">@kanak_codes</div>
+            <h1 id="dash-author-name">Loading profile...</h1>
+            <div class="profile-meta-pills">
+              <span id="dash-author-handle" class="handle">@author</span>
+              <span class="profile-sep">&bull;</span>
+              <span id="dash-author-email" class="profile-email">email@domain.com</span>
+              <span class="profile-sep">&bull;</span>
+              <span id="dash-author-joined" class="profile-joined">Member</span>
+            </div>
             <p id="dash-author-bio" class="bio">
-              Software Engineer passionate about scalable distributed systems, modern frontend architecture, and resilient web design.
+              Author on DevScribe.
             </p>
           </div>
         </div>
 
-        <div>
-          <a href="create-blog.html" class="btn btn-primary btn-lg">
+        <div class="dash-banner-actions">
+          <a href="create-blog.html" class="btn btn-primary">
             <span>+ Write New Story</span>
           </a>
+          <button type="button" class="btn btn-secondary" onclick="openProfileModal()">
+            <span>✏️ Edit Profile</span>
+          </button>
+          <button type="button" class="btn btn-secondary dash-logout-btn" onclick="logoutUser()">
+            <span>🚪 Logout</span>
+          </button>
         </div>
       </section>
 
@@ -110,10 +128,28 @@
             Stories &amp; Publications
           </h2>
           <div class="tab-switcher">
-            <button class="dash-tab-btn active" data-tab="all">All Stories</button>
+            <button class="dash-tab-btn active" data-tab="all">My Stories</button>
             <button class="dash-tab-btn" data-tab="published">Published</button>
             <button class="dash-tab-btn" data-tab="draft">Drafts</button>
           </div>
+        </div>
+
+        <!-- Dashboard Search & Category Filters -->
+        <div class="dash-filter-bar">
+          <input
+            type="text"
+            id="dash-search-input"
+            class="form-control dash-search-input"
+            placeholder="Search stories by title, tag, or author..."
+          />
+          <select id="dash-category-filter" class="form-control dash-cat-select" aria-label="Filter by category">
+            <option value="All">All Categories</option>
+            <option value="Architecture">Architecture</option>
+            <option value="System Design">System Design</option>
+            <option value="Modern CSS">Modern CSS</option>
+            <option value="Deep Dives">Deep Dives</option>
+            <option value="General Engineering">General Engineering</option>
+          </select>
         </div>
 
         <div class="stories-table-box">
@@ -153,6 +189,50 @@
         <button class="btn btn-secondary" onclick="closeDeleteDialog()">Cancel</button>
         <button class="btn btn-primary" style="background: var(--color-danger);" onclick="confirmDeleteStory()">Delete</button>
       </div>
+    </div>
+  </div>
+
+  <!-- Edit User Profile Modal -->
+  <div id="profile-modal" class="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="modal-card" style="max-width: 520px;">
+      <div class="modal-header">
+        <h3 style="font-size: 1.15rem; font-weight: 800; color: var(--text-main);">Edit Author Profile</h3>
+        <button class="modal-close-btn" onclick="closeProfileModal()" aria-label="Close">&times;</button>
+      </div>
+      <form id="edit-profile-form" onsubmit="handleProfileSave(event)">
+        <div class="modal-body">
+          <div class="form-group">
+            <label class="form-label">Profile Photo (DP)</label>
+            <div style="display: flex; align-items: center; gap: 1rem;">
+              <img id="profile-modal-avatar-preview" src="assets/kanak.jpg" alt="Preview" style="width: 56px; height: 56px; border-radius: 50%; object-fit: cover; border: 2px solid var(--accent-primary);" />
+              <div>
+                <input type="file" id="profile-avatar-file" accept="image/*" style="display: none;" />
+                <button type="button" class="btn btn-secondary btn-sm" onclick="document.getElementById('profile-avatar-file').click()">Change Photo</button>
+                <div id="profile-avatar-hint" style="font-size: 0.76rem; color: var(--text-muted); margin-top: 0.25rem;">Max 5MB (PNG, JPG, WebP)</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="profile-name-input" class="form-label">Full Name</label>
+            <input type="text" id="profile-name-input" class="form-control" required minlength="2" />
+          </div>
+
+          <div class="form-group">
+            <label for="profile-handle-input" class="form-label">Author Handle</label>
+            <input type="text" id="profile-handle-input" class="form-control" placeholder="@your_handle" required />
+          </div>
+
+          <div class="form-group" style="margin-bottom: 0;">
+            <label for="profile-bio-input" class="form-label">Short Bio</label>
+            <textarea id="profile-bio-input" class="form-control" rows="3" maxlength="500" placeholder="Tell readers about your engineering focus..."></textarea>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" onclick="closeProfileModal()">Cancel</button>
+          <button type="submit" id="btn-save-profile" class="btn btn-primary">Save Profile</button>
+        </div>
+      </form>
     </div>
   </div>
 

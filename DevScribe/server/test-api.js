@@ -256,14 +256,100 @@ async function runTests() {
         if (!html.includes('blog-detail-root')) throw new Error('blog.html missing blog-detail-root');
       });
 
-      // 18. Delete Post
-      await test('DELETE /api/posts/:id removes post', async () => {
+      // 18. Update Blog Post (PUT /api/posts/:id)
+      await test('PUT /api/posts/:id updates blog title, category, and content', async () => {
+        const res = await fetch(`${BASE_URL}/posts/${createdPostId}`, {
+          method: 'PUT',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${userToken}`
+          },
+          body: JSON.stringify({
+            title: 'Updated: Resilient Node.js Microservices',
+            category: 'System Design',
+            content: 'Updated architecture notes covering circuit breakers and retries.'
+          })
+        });
+        const data = await res.json();
+        if (!data.success || !data.post) throw new Error(data.message || 'Update post failed');
+        if (data.post.title !== 'Updated: Resilient Node.js Microservices') throw new Error('Title did not update');
+        if (data.post.category !== 'System Design') throw new Error('Category did not update');
+      });
+
+      // 19. Filter Blogs by Category & Search Query
+      await test('GET /api/posts supports ?category= and ?search= database filters', async () => {
+        const res = await fetch(`${BASE_URL}/posts?category=System%20Design&search=Resilient`);
+        const data = await res.json();
+        if (!data.success || !Array.isArray(data.posts)) throw new Error('Filter query failed');
+        const found = data.posts.some((p) => p.id === createdPostId);
+        if (!found) throw new Error('Updated post not found via category + search filters');
+      });
+
+      // 20. Private Dashboard Route Protection: Unauthenticated /api/posts/my & /api/dashboard/posts rejected
+      await test('GET /api/posts/my and /api/dashboard/posts reject unauthenticated requests with 401', async () => {
+        const res1 = await fetch(`${BASE_URL}/posts/my`);
+        const res2 = await fetch(`${BASE_URL}/dashboard/posts`);
+        if (res1.status !== 401 || res2.status !== 401) {
+          throw new Error(`Expected 401 on private dashboard routes, got ${res1.status} and ${res2.status}`);
+        }
+      });
+
+      // 21. Dashboard Isolation: Returns ONLY the logged-in user's blogs (excludes other authors)
+      await test('GET /api/posts/my returns ONLY logged-in user posts', async () => {
+        const res = await fetch(`${BASE_URL}/posts/my`, {
+          headers: { 'Authorization': `Bearer ${userToken}` }
+        });
+        const data = await res.json();
+        if (!data.success || !Array.isArray(data.posts)) throw new Error('Failed to fetch user dashboard posts');
+        if (data.posts.length !== 1 || data.posts[0].id !== createdPostId) {
+          throw new Error(`Expected only 1 post owned by Priya, got ${data.posts.length}`);
+        }
+      });
+
+      // 22. User Profile Update (PUT /api/auth/profile)
+      await test('PUT /api/auth/profile updates user bio and handle securely', async () => {
+        const res = await fetch(`${BASE_URL}/auth/profile`, {
+          method: 'PUT',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${userToken}`
+          },
+          body: JSON.stringify({
+            handle: 'priya_builds',
+            bio: 'Distributed systems engineer & technical writer.'
+          })
+        });
+        const data = await res.json();
+        if (!data.success || !data.user) throw new Error(data.message || 'Profile update failed');
+        if (data.user.handle !== '@priya_builds') throw new Error('Handle did not update');
+      });
+
+      // 23. Delete Post & Verify 404 Afterwards
+      await test('DELETE /api/posts/:id removes post and subsequent GET returns 404', async () => {
         const res = await fetch(`${BASE_URL}/posts/${createdPostId}`, {
           method: 'DELETE',
           headers: { 'Authorization': `Bearer ${userToken}` }
         });
         const data = await res.json();
         if (!data.success) throw new Error('Delete post failed');
+
+        const verifyRes = await fetch(`${BASE_URL}/posts/${createdPostId}`);
+        if (verifyRes.status !== 404) throw new Error(`Expected 404 after deletion, got ${verifyRes.status}`);
+      });
+
+      // 24. Logout invalidates JWT session on server
+      await test('POST /api/auth/logout revokes JWT token and blocks subsequent /auth/me', async () => {
+        const logoutRes = await fetch(`${BASE_URL}/auth/logout`, {
+          method: 'POST',
+          headers: { 'Authorization': `Bearer ${userToken}` }
+        });
+        const logoutData = await logoutRes.json();
+        if (!logoutData.success) throw new Error('Logout endpoint failed');
+
+        const meRes = await fetch(`${BASE_URL}/auth/me`, {
+          headers: { 'Authorization': `Bearer ${userToken}` }
+        });
+        if (meRes.status !== 401) throw new Error(`Expected 401 after logout, got ${meRes.status}`);
       });
 
     } finally {
